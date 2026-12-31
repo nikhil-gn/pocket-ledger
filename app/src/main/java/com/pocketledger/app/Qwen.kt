@@ -24,24 +24,62 @@ object ModelStore {
 
     fun isReady(context: Context): Boolean = file(context).let { it.exists() && it.length() > 100_000_000L }
 
+    /** Relative path inside the app's external files folder, where DownloadManager is allowed to write. */
+    private const val SUBPATH = "models/$FILE_NAME"
+
+    /**
+     * Starts a system download (keeps going if the app is closed, shows progress in notifications).
+     * Throws with a readable message if the phone's download service refuses it.
+     */
     fun startDownload(context: Context, url: String): Long {
+        val clean = url.trim()
+        require(clean.startsWith("https://") || clean.startsWith("http://")) { "The download link must start with https://" }
         val target = file(context)
         target.parentFile?.mkdirs()
         if (target.exists()) target.delete()
-        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val req = DownloadManager.Request(Uri.parse(url))
+        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+            ?: throw IllegalStateException("This phone's download service isn't available.")
+        val req = DownloadManager.Request(Uri.parse(clean))
             .setTitle("Qwen model for Pocket Ledger")
             .setDescription("One-time download, about 1.6 GB")
+            .setMimeType("application/octet-stream")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationUri(Uri.fromFile(target))
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(false)
+        if (context.getExternalFilesDir(null) != null) {
+            req.setDestinationInExternalFilesDir(context, null, SUBPATH)
+        } else {
+            req.setDestinationUri(Uri.fromFile(target))
+        }
         return dm.enqueue(req)
+    }
+
+    /** Human-readable reason for a failed system download. */
+    fun failureReason(context: Context, id: Long): String? {
+        if (id < 0) return null
+        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return null
+        return runCatching {
+            dm.query(DownloadManager.Query().setFilterById(id)).use { c ->
+                if (!c.moveToFirst()) return null
+                when (val r = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))) {
+                    DownloadManager.ERROR_INSUFFICIENT_SPACE -> "There isn't enough free space; it needs about 1.7 GB."
+                    DownloadManager.ERROR_DEVICE_NOT_FOUND -> "The phone's storage wasn't available."
+                    DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "The link redirected too many times."
+                    DownloadManager.ERROR_HTTP_DATA_ERROR, DownloadManager.ERROR_CANNOT_RESUME -> "The connection dropped. Try again on Wi-Fi."
+                    in 400..599 -> "The server answered with error $r. The link may have moved."
+                    else -> "Download error $r."
+                }
+            }
+        }.getOrNull()
     }
 
     data class DownloadState(val running: Boolean, val done: Boolean, val failed: Boolean, val bytes: Long, val total: Long)
 
-    fun downloadState(context: Context, id: Long): DownloadState? {
+    fun downloadState(context: Context, id: Long): DownloadState? = runCatching { queryState(context, id) }.getOrNull()
+
+    private fun queryState(context: Context, id: Long): DownloadState? {
         if (id < 0) return null
-        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return null
         dm.query(DownloadManager.Query().setFilterById(id)).use { c ->
             if (!c.moveToFirst()) return null
             val status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
@@ -58,7 +96,55 @@ object ModelStore {
 
     fun cancelDownload(context: Context, id: Long) {
         if (id < 0) return
-        (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id)
+        runCatching { (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id) }
+    }
+
+    /**
+     * Fallback when the system download service refuses: downloads inside the app (the screen must stay open).
+     * Resumes a partial file if one exists. Reports (bytes so far, total or -1).
+     */
+    fun downloadDirect(context: Context, url: String, onProgress: (Long, Long) -> Unit) {
+        val target = file(context)
+        target.parentFile?.mkdirs()
+        val part = File(target.parentFile, "$FILE_NAME.part")
+        var link = url.trim()
+        var conn: java.net.HttpURLConnection
+        var redirects = 0
+        while (true) {
+            conn = (java.net.URL(link).openConnection() as java.net.HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                connectTimeout = 20_000
+                readTimeout = 60_000
+                if (part.exists() && part.length() > 0) setRequestProperty("Range", "bytes=${part.length()}-")
+            }
+            val code = conn.responseCode
+            if (code in 300..399 && redirects < 8) {
+                link = java.net.URL(java.net.URL(link), conn.getHeaderField("Location")).toString()
+                conn.disconnect(); redirects++; continue
+            }
+            if (code !in 200..299) throw IllegalStateException("The server answered with error $code. The link may have moved.")
+            break
+        }
+        val append = conn.responseCode == 206
+        if (!append && part.exists()) part.delete()
+        val already = if (append) part.length() else 0L
+        val total = conn.contentLengthLong.let { if (it > 0) it + already else -1L }
+        conn.inputStream.use { input ->
+            java.io.FileOutputStream(part, append).use { out ->
+                val buf = ByteArray(1 shl 16)
+                var done = already
+                var lastReport = 0L
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    done += n
+                    if (done - lastReport > 4_000_000) { onProgress(done, total); lastReport = done }
+                }
+            }
+        }
+        if (target.exists()) target.delete()
+        if (!part.renameTo(target)) throw IllegalStateException("Couldn't save the model file.")
     }
 
     /** Copies a model file the user picked (for example one copied over USB) into app storage. */

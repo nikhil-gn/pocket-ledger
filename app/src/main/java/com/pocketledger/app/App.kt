@@ -11,6 +11,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         PDFBoxResourceLoader.init(applicationContext)
         db = LedgerDb(this)
         prefs = Prefs(this)

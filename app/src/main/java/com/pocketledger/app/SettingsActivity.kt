@@ -57,7 +57,12 @@ class SettingsActivity : Activity() {
             addView(hbox().apply {
                 addView(button("Download") {
                     prefs.modelUrl = urlField.text.toString().trim()
-                    prefs.downloadId = ModelStore.startDownload(this@SettingsActivity, prefs.modelUrl)
+                    try {
+                        prefs.downloadId = ModelStore.startDownload(this@SettingsActivity, prefs.modelUrl)
+                        toast("Download started. You'll see its progress here and in your notifications.")
+                    } catch (e: Exception) {
+                        showError("The phone's download service refused", e, offerDirect = true)
+                    }
                     updateModelStatus()
                 }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(button("Import file") { pickModel() }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -126,7 +131,9 @@ class SettingsActivity : Activity() {
             .setNegativeButton("Cancel", null).show()
     }
 
-    private fun updateModelStatus() {
+    private fun updateModelStatus() = runCatching { updateModelStatusInner() }
+
+    private fun updateModelStatusInner() {
         if (!::modelStatus.isInitialized) return
         val prefs = app.prefs
         val state = ModelStore.downloadState(this, prefs.downloadId)
@@ -135,10 +142,52 @@ class SettingsActivity : Activity() {
                 val pct = if (state.total > 0) " ${state.bytes * 100 / state.total}%" else ""
                 "Downloading…$pct (${state.bytes / 1_000_000} MB). You can leave this screen."
             }
-            state != null && state.failed -> "The download failed. Check the connection or the link, then try again."
+            state != null && state.failed -> "The download failed. " + (ModelStore.failureReason(this, prefs.downloadId) ?: "Check the connection or the link, then try again.")
             ModelStore.isReady(this) -> "Ready: ${ModelStore.file(this).length() / 1_000_000} MB on this phone."
             else -> "Not downloaded."
         }
+    }
+
+    private fun toast(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
+
+    private fun showError(title: String, e: Throwable, offerDirect: Boolean = false) {
+        val details = CrashLog.describe(e)
+        val b = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage((e.message ?: e.javaClass.simpleName) +
+                (if (offerDirect) "\n\nI can download it inside the app instead; keep this screen open until it finishes." else "") +
+                "\n\nYou can also copy the model file to the phone yourself and use Import file.")
+            .setNeutralButton("Copy details") { _, _ -> copy(details) }
+        if (offerDirect) b.setPositiveButton("Download in app") { _, _ -> downloadInApp() }.setNegativeButton("Cancel", null)
+        else b.setPositiveButton("OK", null)
+        b.show()
+    }
+
+    private fun downloadInApp() {
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        scope.launch {
+            val busy = BusyDialog(this@SettingsActivity, "Downloading Qwen")
+            busy.show()
+            val err = withContext(Dispatchers.IO) {
+                runCatching {
+                    ModelStore.downloadDirect(this@SettingsActivity, app.prefs.modelUrl) { done, total ->
+                        val pct = if (total > 0) " (${done * 100 / total}%)" else ""
+                        busy.update("${done / 1_000_000} MB$pct. Keep this screen open.")
+                    }
+                }.exceptionOrNull()
+            }
+            busy.dismiss()
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            updateModelStatus()
+            if (err != null) showError("The download stopped", err)
+            else toast("Qwen is ready.")
+        }
+    }
+
+    private fun copy(text: String) {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("Pocket Ledger error", text))
+        toast("Copied")
     }
 
     private fun pickModel() {

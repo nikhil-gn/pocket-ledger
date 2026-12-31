@@ -53,7 +53,23 @@ class MainActivity : Activity() {
             addView(content)
         }
         setContentView(scroll)
+        showLastCrash()
         handleIncoming(intent)
+    }
+
+    /** If the app crashed last time, say so once and let the person copy the details to send. */
+    private fun showLastCrash() {
+        val text = CrashLog.takeLast(this) ?: return
+        AlertDialog.Builder(this)
+            .setTitle("Pocket Ledger closed unexpectedly last time")
+            .setMessage("Sorry about that. You can copy the technical details and send them over so it can be fixed. They contain no statement data.\n\n" + text.take(600))
+            .setPositiveButton("Copy details") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Pocket Ledger crash", text))
+                android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Dismiss", null)
+            .show()
     }
 
     override fun onNewIntent(intent: Intent) {
