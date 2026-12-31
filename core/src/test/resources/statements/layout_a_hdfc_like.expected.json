@@ -1,0 +1,392 @@
+{
+ "count": 48,
+ "opening": 150000000,
+ "debit": 10456356,
+ "credit": 2609910,
+ "rows": [
+  {
+   "date": "2026-04-02",
+   "desc": "POS 411111XXXXXX1111 556677 MAKEMYTRIP INDIA PVT LTD",
+   "amount": 10271,
+   "dir": "DEBIT",
+   "balance": 149989729,
+   "cat": "TRAVEL"
+  },
+  {
+   "date": "2026-04-04",
+   "desc": "POS 411111XXXXXX1111 778812 APOLLO PHARMACY HSR",
+   "amount": 87405,
+   "dir": "DEBIT",
+   "balance": 149902324,
+   "cat": "HEALTH"
+  },
+  {
+   "date": "2026-04-04",
+   "desc": "POS 411111XXXXXX1111 001122 FICTIONAL BOOK HOUSE",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 149893080,
+   "cat": "OTHER"
+  },
+  {
+   "date": "2026-04-04",
+   "desc": "UPI-UBER INDIA-UBER@AXISBANK-UTIB0000100-612399887766-TRIP",
+   "amount": 31984,
+   "dir": "DEBIT",
+   "balance": 149861096,
+   "cat": "TRANSPORT"
+  },
+  {
+   "date": "2026-04-05",
+   "desc": "NEFT CR-HDFC0000001-GLOBEX SOLUTIONS PVT LTD-SALARY FOR THE MONTH",
+   "amount": 204433,
+   "dir": "CREDIT",
+   "balance": 150065529,
+   "cat": "SALARY"
+  },
+  {
+   "date": "2026-04-07",
+   "desc": "ACH D- ACME FINANCE LTD-EMI 000123456",
+   "amount": 5806,
+   "dir": "DEBIT",
+   "balance": 150059723,
+   "cat": "EMI"
+  },
+  {
+   "date": "2026-04-09",
+   "desc": "ME DC SI 411111XXXXXX1111 SPOTIFY INDIA",
+   "amount": 32550,
+   "dir": "DEBIT",
+   "balance": 150027173,
+   "cat": "SUBSCRIPTIONS"
+  },
+  {
+   "date": "2026-04-10",
+   "desc": "UPI-UBER INDIA-UBER@AXISBANK-UTIB0000100-612399887766-TRIP",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 150017929,
+   "cat": "TRANSPORT"
+  },
+  {
+   "date": "2026-04-10",
+   "desc": "REFUND-AMAZON SELLER SERVICES-ORDER 402-1234567",
+   "amount": 64381,
+   "dir": "CREDIT",
+   "balance": 150082310,
+   "cat": "REFUND"
+  },
+  {
+   "date": "2026-04-11",
+   "desc": "DC INTL POS TXN MARKUP+ST 010126-EPR11111",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 150073066,
+   "cat": "FEES"
+  },
+  {
+   "date": "2026-04-12",
+   "desc": "UPI-ZEPTO MARKETPLACE-ZEPTO@YBL-YESB0YBLUPI-612300001111-GROCERY",
+   "amount": 1068656,
+   "dir": "DEBIT",
+   "balance": 149004410,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-04-15",
+   "desc": "POS 411111XXXXXX1111 778812 APOLLO PHARMACY HSR",
+   "amount": 856853,
+   "dir": "DEBIT",
+   "balance": 148147557,
+   "cat": "HEALTH"
+  },
+  {
+   "date": "2026-04-16",
+   "desc": "POS 411111XXXXXX1111 001122 FICTIONAL BOOK HOUSE",
+   "amount": 190335,
+   "dir": "DEBIT",
+   "balance": 147957222,
+   "cat": "OTHER"
+  },
+  {
+   "date": "2026-04-19",
+   "desc": "UPI-ANAND MEHTA-ANAND.M@OKICICI-ICIC0000777-612355554444-RETURNED",
+   "amount": 274121,
+   "dir": "CREDIT",
+   "balance": 148231343,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-04-21",
+   "desc": "DC INTL POS TXN MARKUP+ST 010126-EPR11111",
+   "amount": 5876,
+   "dir": "DEBIT",
+   "balance": 148225467,
+   "cat": "FEES"
+  },
+  {
+   "date": "2026-04-22",
+   "desc": "UPI-ZEPTO MARKETPLACE-ZEPTO@YBL-YESB0YBLUPI-612300001111-GROCERY",
+   "amount": 1221522,
+   "dir": "DEBIT",
+   "balance": 147003945,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-04-23",
+   "desc": "UPI-ANAND MEHTA-ANAND.M@OKICICI-ICIC0000777-612355554444-RETURNED",
+   "amount": 7449,
+   "dir": "CREDIT",
+   "balance": 147011394,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-04-24",
+   "desc": "UPI-PRIYA NAIR-PRIYA.N@OKAXIS-UTIB0000555-612377778888-DINNER SPLIT",
+   "amount": 495908,
+   "dir": "DEBIT",
+   "balance": 146515486,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-04-27",
+   "desc": "UPI-PRIYA NAIR-PRIYA.N@OKAXIS-UTIB0000555-612377778888-DINNER SPLIT",
+   "amount": 749869,
+   "dir": "DEBIT",
+   "balance": 145765617,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-04-28",
+   "desc": "UPI-ZEPTO MARKETPLACE-ZEPTO@YBL-YESB0YBLUPI-612300001111-GROCERY",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 145756373,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-05-01",
+   "desc": "ME DC SI 411111XXXXXX1111 SPOTIFY INDIA",
+   "amount": 439933,
+   "dir": "DEBIT",
+   "balance": 145316440,
+   "cat": "SUBSCRIPTIONS"
+  },
+  {
+   "date": "2026-05-01",
+   "desc": "NEFT DR-SBIN0001234-R K SHARMA-NETBANK, MUM-N123456789-HOUSE RENT",
+   "amount": 76710,
+   "dir": "DEBIT",
+   "balance": 145239730,
+   "cat": "RENT"
+  },
+  {
+   "date": "2026-05-04",
+   "desc": "UPI-PRIYA NAIR-PRIYA.N@OKAXIS-UTIB0000555-612377778888-DINNER SPLIT",
+   "amount": 878111,
+   "dir": "DEBIT",
+   "balance": 144361619,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-05-04",
+   "desc": "UPI-ZEPTO MARKETPLACE-ZEPTO@YBL-YESB0YBLUPI-612300001111-GROCERY",
+   "amount": 703445,
+   "dir": "DEBIT",
+   "balance": 143658174,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-05-07",
+   "desc": "UPI-ANAND MEHTA-ANAND.M@OKICICI-ICIC0000777-612355554444-RETURNED",
+   "amount": 334117,
+   "dir": "CREDIT",
+   "balance": 143992291,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-05-08",
+   "desc": "POS 411111XXXXXX1111 120345 BIGBASKET INNOVATIVE RETAIL",
+   "amount": 1164591,
+   "dir": "DEBIT",
+   "balance": 142827700,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-05-08",
+   "desc": "BILLDESK-BESCOM ELECTRICITY BILL-REF88123",
+   "amount": 11234,
+   "dir": "DEBIT",
+   "balance": 142816466,
+   "cat": "BILLS"
+  },
+  {
+   "date": "2026-05-10",
+   "desc": "REFUND-AMAZON SELLER SERVICES-ORDER 402-1234567",
+   "amount": 131840,
+   "dir": "CREDIT",
+   "balance": 142948306,
+   "cat": "REFUND"
+  },
+  {
+   "date": "2026-05-11",
+   "desc": "UPI-ANAND MEHTA-ANAND.M@OKICICI-ICIC0000777-612355554444-RETURNED",
+   "amount": 181576,
+   "dir": "CREDIT",
+   "balance": 143129882,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-05-12",
+   "desc": "UPI-ANAND MEHTA-ANAND.M@OKICICI-ICIC0000777-612355554444-RETURNED",
+   "amount": 134806,
+   "dir": "CREDIT",
+   "balance": 143264688,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-05-15",
+   "desc": "BILLDESK-BESCOM ELECTRICITY BILL-REF88123",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 143255444,
+   "cat": "BILLS"
+  },
+  {
+   "date": "2026-05-16",
+   "desc": "NEFT DR-SBIN0001234-R K SHARMA-NETBANK, MUM-N123456789-HOUSE RENT",
+   "amount": 67076,
+   "dir": "DEBIT",
+   "balance": 143188368,
+   "cat": "RENT"
+  },
+  {
+   "date": "2026-05-16",
+   "desc": "NEFT DR-SBIN0001234-R K SHARMA-NETBANK, MUM-N123456789-HOUSE RENT",
+   "amount": 403347,
+   "dir": "DEBIT",
+   "balance": 142785021,
+   "cat": "RENT"
+  },
+  {
+   "date": "2026-05-16",
+   "desc": "DC INTL POS TXN MARKUP+ST 010126-EPR11111",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 142775777,
+   "cat": "FEES"
+  },
+  {
+   "date": "2026-05-18",
+   "desc": "UPI-SWIGGY-SWIGGY@ICICI-ICIC0DC0099-612345678901-ORDER PAYMENT",
+   "amount": 46464,
+   "dir": "DEBIT",
+   "balance": 142729313,
+   "cat": "FOOD"
+  },
+  {
+   "date": "2026-05-19",
+   "desc": "UPI-ANAND MEHTA-ANAND.M@OKICICI-ICIC0000777-612355554444-RETURNED",
+   "amount": 234658,
+   "dir": "CREDIT",
+   "balance": 142963971,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-05-22",
+   "desc": "ME DC SI 411111XXXXXX1111 SPOTIFY INDIA",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 142954727,
+   "cat": "SUBSCRIPTIONS"
+  },
+  {
+   "date": "2026-05-25",
+   "desc": "ME DC SI 411111XXXXXX1111 SPOTIFY INDIA",
+   "amount": 73383,
+   "dir": "DEBIT",
+   "balance": 142881344,
+   "cat": "SUBSCRIPTIONS"
+  },
+  {
+   "date": "2026-05-28",
+   "desc": "BILLDESK-BESCOM ELECTRICITY BILL-REF88123",
+   "amount": 84699,
+   "dir": "DEBIT",
+   "balance": 142796645,
+   "cat": "BILLS"
+  },
+  {
+   "date": "2026-05-29",
+   "desc": "UPI-ANAND MEHTA-ANAND.M@OKICICI-ICIC0000777-612355554444-RETURNED",
+   "amount": 460032,
+   "dir": "CREDIT",
+   "balance": 143256677,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-05-29",
+   "desc": "UPI-PRIYA NAIR-PRIYA.N@OKAXIS-UTIB0000555-612377778888-DINNER SPLIT",
+   "amount": 659879,
+   "dir": "DEBIT",
+   "balance": 142596798,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-05-30",
+   "desc": "UPI-UBER INDIA-UBER@AXISBANK-UTIB0000100-612399887766-TRIP",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 142587554,
+   "cat": "TRANSPORT"
+  },
+  {
+   "date": "2026-05-30",
+   "desc": "NWD-411111XXXXXX1111-ATM00123-KORAMANGALA",
+   "amount": 76747,
+   "dir": "DEBIT",
+   "balance": 142510807,
+   "cat": "CASH"
+  },
+  {
+   "date": "2026-06-02",
+   "desc": "ACH D- ACME FINANCE LTD-EMI 000123456",
+   "amount": 28267,
+   "dir": "DEBIT",
+   "balance": 142482540,
+   "cat": "EMI"
+  },
+  {
+   "date": "2026-06-03",
+   "desc": "POS 411111XXXXXX1111 001122 FICTIONAL BOOK HOUSE",
+   "amount": 58747,
+   "dir": "DEBIT",
+   "balance": 142423793,
+   "cat": "OTHER"
+  },
+  {
+   "date": "2026-06-05",
+   "desc": "CREDIT INTEREST CAPITALISED",
+   "amount": 156227,
+   "dir": "CREDIT",
+   "balance": 142580020,
+   "cat": "INTEREST"
+  },
+  {
+   "date": "2026-06-08",
+   "desc": "NEFT DR-SBIN0001234-R K SHARMA-NETBANK, MUM-N123456789-HOUSE RENT",
+   "amount": 852736,
+   "dir": "DEBIT",
+   "balance": 141727284,
+   "cat": "RENT"
+  },
+  {
+   "date": "2026-06-08",
+   "desc": "REFUND-AMAZON SELLER SERVICES-ORDER 402-1234567",
+   "amount": 426270,
+   "dir": "CREDIT",
+   "balance": 142153554,
+   "cat": "REFUND"
+  }
+ ]
+}

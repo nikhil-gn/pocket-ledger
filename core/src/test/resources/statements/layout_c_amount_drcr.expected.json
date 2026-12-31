@@ -1,0 +1,288 @@
+{
+ "count": 35,
+ "opening": 41000000,
+ "debit": 7923683,
+ "credit": 26703414,
+ "rows": [
+  {
+   "date": "2026-07-02",
+   "desc": "POS 411111XXXXXX1111 120345 BIGBASKET INNOVATIVE RETAIL",
+   "amount": 1275512,
+   "dir": "DEBIT",
+   "balance": 39724488,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-07-05",
+   "desc": "NEFT CR-HDFC0000001-GLOBEX SOLUTIONS PVT LTD-SALARY FOR THE MONTH",
+   "amount": 7922412,
+   "dir": "CREDIT",
+   "balance": 47646900,
+   "cat": "SALARY"
+  },
+  {
+   "date": "2026-07-06",
+   "desc": "NWD-411111XXXXXX1111-ATM00123-KORAMANGALA",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 47637656,
+   "cat": "CASH"
+  },
+  {
+   "date": "2026-07-08",
+   "desc": "UPI-PRIYA NAIR-PRIYA.N@OKAXIS-UTIB0000555-612377778888-DINNER SPLIT",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 47628412,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-07-09",
+   "desc": "ME DC SI 411111XXXXXX1111 SPOTIFY INDIA",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 47619168,
+   "cat": "SUBSCRIPTIONS"
+  },
+  {
+   "date": "2026-07-09",
+   "desc": "NEFT CR-HDFC0000001-GLOBEX SOLUTIONS PVT LTD-SALARY FOR THE MONTH",
+   "amount": 5104432,
+   "dir": "CREDIT",
+   "balance": 52723600,
+   "cat": "SALARY"
+  },
+  {
+   "date": "2026-07-09",
+   "desc": "UPI-UBER INDIA-UBER@AXISBANK-UTIB0000100-612399887766-TRIP",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 52714356,
+   "cat": "TRANSPORT"
+  },
+  {
+   "date": "2026-07-11",
+   "desc": "POS 411111XXXXXX1111 001122 FICTIONAL BOOK HOUSE",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 52705112,
+   "cat": "OTHER"
+  },
+  {
+   "date": "2026-07-14",
+   "desc": "POS 411111XXXXXX1111 001122 FICTIONAL BOOK HOUSE",
+   "amount": 19583,
+   "dir": "DEBIT",
+   "balance": 52685529,
+   "cat": "OTHER"
+  },
+  {
+   "date": "2026-07-14",
+   "desc": "UPI-ANAND MEHTA-ANAND.M@OKICICI-ICIC0000777-612355554444-RETURNED",
+   "amount": 136256,
+   "dir": "CREDIT",
+   "balance": 52821785,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-07-16",
+   "desc": "UPI-PRIYA NAIR-PRIYA.N@OKAXIS-UTIB0000555-612377778888-DINNER SPLIT",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 52812541,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-07-18",
+   "desc": "ME DC SI 411111XXXXXX1111 SPOTIFY INDIA",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 52803297,
+   "cat": "SUBSCRIPTIONS"
+  },
+  {
+   "date": "2026-07-19",
+   "desc": "BILLDESK-BESCOM ELECTRICITY BILL-REF88123",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 52794053,
+   "cat": "BILLS"
+  },
+  {
+   "date": "2026-07-20",
+   "desc": "NEFT DR-SBIN0001234-R K SHARMA-NETBANK, MUM-N123456789-HOUSE RENT",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 52784809,
+   "cat": "RENT"
+  },
+  {
+   "date": "2026-07-20",
+   "desc": "NWD-411111XXXXXX1111-ATM00123-KORAMANGALA",
+   "amount": 1211784,
+   "dir": "DEBIT",
+   "balance": 51573025,
+   "cat": "CASH"
+  },
+  {
+   "date": "2026-07-21",
+   "desc": "CREDIT INTEREST CAPITALISED",
+   "amount": 448711,
+   "dir": "CREDIT",
+   "balance": 52021736,
+   "cat": "INTEREST"
+  },
+  {
+   "date": "2026-07-23",
+   "desc": "NEFT CR-HDFC0000001-GLOBEX SOLUTIONS PVT LTD-SALARY FOR THE MONTH",
+   "amount": 6936406,
+   "dir": "CREDIT",
+   "balance": 58958142,
+   "cat": "SALARY"
+  },
+  {
+   "date": "2026-07-24",
+   "desc": "CREDIT INTEREST CAPITALISED",
+   "amount": 404068,
+   "dir": "CREDIT",
+   "balance": 59362210,
+   "cat": "INTEREST"
+  },
+  {
+   "date": "2026-07-26",
+   "desc": "UPI-SWIGGY-SWIGGY@ICICI-ICIC0DC0099-612345678901-ORDER PAYMENT",
+   "amount": 81297,
+   "dir": "DEBIT",
+   "balance": 59280913,
+   "cat": "FOOD"
+  },
+  {
+   "date": "2026-07-28",
+   "desc": "NEFT DR-SBIN0001234-R K SHARMA-NETBANK, MUM-N123456789-HOUSE RENT",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 59271669,
+   "cat": "RENT"
+  },
+  {
+   "date": "2026-07-29",
+   "desc": "UPI-UBER INDIA-UBER@AXISBANK-UTIB0000100-612399887766-TRIP",
+   "amount": 2948,
+   "dir": "DEBIT",
+   "balance": 59268721,
+   "cat": "TRANSPORT"
+  },
+  {
+   "date": "2026-08-01",
+   "desc": "NWD-411111XXXXXX1111-ATM00123-KORAMANGALA",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 59259477,
+   "cat": "CASH"
+  },
+  {
+   "date": "2026-08-02",
+   "desc": "NEFT CR-HDFC0000001-GLOBEX SOLUTIONS PVT LTD-SALARY FOR THE MONTH",
+   "amount": 5751129,
+   "dir": "CREDIT",
+   "balance": 65010606,
+   "cat": "SALARY"
+  },
+  {
+   "date": "2026-08-03",
+   "desc": "POS 411111XXXXXX1111 120345 BIGBASKET INNOVATIVE RETAIL",
+   "amount": 799104,
+   "dir": "DEBIT",
+   "balance": 64211502,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-08-06",
+   "desc": "UPI-PRIYA NAIR-PRIYA.N@OKAXIS-UTIB0000555-612377778888-DINNER SPLIT",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 64202258,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-08-06",
+   "desc": "POS 411111XXXXXX1111 556677 MAKEMYTRIP INDIA PVT LTD",
+   "amount": 577958,
+   "dir": "DEBIT",
+   "balance": 63624300,
+   "cat": "TRAVEL"
+  },
+  {
+   "date": "2026-08-07",
+   "desc": "ACH D- ACME FINANCE LTD-EMI 000123456",
+   "amount": 1101883,
+   "dir": "DEBIT",
+   "balance": 62522417,
+   "cat": "EMI"
+  },
+  {
+   "date": "2026-08-10",
+   "desc": "POS 411111XXXXXX1111 556677 MAKEMYTRIP INDIA PVT LTD",
+   "amount": 1225275,
+   "dir": "DEBIT",
+   "balance": 61297142,
+   "cat": "TRAVEL"
+  },
+  {
+   "date": "2026-08-10",
+   "desc": "UPI-ZEPTO MARKETPLACE-ZEPTO@YBL-YESB0YBLUPI-612300001111-GROCERY",
+   "amount": 84861,
+   "dir": "DEBIT",
+   "balance": 61212281,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-08-11",
+   "desc": "BILLDESK-BESCOM ELECTRICITY BILL-REF88123",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 61203037,
+   "cat": "BILLS"
+  },
+  {
+   "date": "2026-08-12",
+   "desc": "UPI-SWIGGY-SWIGGY@ICICI-ICIC0DC0099-612345678901-ORDER PAYMENT",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 61193793,
+   "cat": "FOOD"
+  },
+  {
+   "date": "2026-08-12",
+   "desc": "UPI-UBER INDIA-UBER@AXISBANK-UTIB0000100-612399887766-TRIP",
+   "amount": 965955,
+   "dir": "DEBIT",
+   "balance": 60227838,
+   "cat": "TRANSPORT"
+  },
+  {
+   "date": "2026-08-15",
+   "desc": "POS 411111XXXXXX1111 120345 BIGBASKET INNOVATIVE RETAIL",
+   "amount": 397489,
+   "dir": "DEBIT",
+   "balance": 59830349,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-08-16",
+   "desc": "UPI-UBER INDIA-UBER@AXISBANK-UTIB0000100-612399887766-TRIP",
+   "amount": 41374,
+   "dir": "DEBIT",
+   "balance": 59788975,
+   "cat": "TRANSPORT"
+  },
+  {
+   "date": "2026-08-16",
+   "desc": "BILLDESK-BESCOM ELECTRICITY BILL-REF88123",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 59779731,
+   "cat": "BILLS"
+  }
+ ]
+}

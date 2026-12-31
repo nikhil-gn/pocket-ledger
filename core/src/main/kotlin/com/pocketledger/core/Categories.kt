@@ -1,0 +1,130 @@
+package com.pocketledger.core
+
+/** Standard category set. [label] is what the app shows and what the AI is asked to pick from. */
+enum class Category(val label: String, val creditOnly: Boolean = false) {
+    SALARY("Salary", creditOnly = true),
+    INCOME("Other income", creditOnly = true),
+    INTEREST("Interest", creditOnly = true),
+    REFUND("Refunds & cashback", creditOnly = true),
+    RENT("Rent"),
+    FOOD("Food & dining"),
+    GROCERIES("Groceries"),
+    SHOPPING("Shopping"),
+    TRAVEL("Travel"),
+    TRANSPORT("Fuel & transport"),
+    BILLS("Bills & utilities"),
+    SUBSCRIPTIONS("Subscriptions"),
+    HEALTH("Health & fitness"),
+    ENTERTAINMENT("Entertainment"),
+    EDUCATION("Education"),
+    EMI("EMI & loans"),
+    INVESTMENTS("Investments"),
+    INSURANCE("Insurance"),
+    CASH("Cash withdrawal"),
+    FEES("Bank fees & charges"),
+    TRANSFERS("Transfers"),
+    OTHER("Other");
+
+    fun allowedFor(dir: Direction) = !creditOnly || dir == Direction.CREDIT
+
+    companion object {
+        fun fromLabel(s: String): Category? {
+            val t = s.trim().trim('"', '\'', '.', '*').lowercase()
+            if (t.isEmpty()) return null
+            entries.firstOrNull { it.label.lowercase() == t || it.name.lowercase() == t }?.let { return it }
+            entries.firstOrNull { t.startsWith(it.label.lowercase()) }?.let { return it }
+            // Loose match on the first word ("food", "bills", "fuel").
+            val first = t.split(' ', '&', '/').first()
+            return entries.firstOrNull { c -> c.label.lowercase().split(' ', '&').any { it.isNotBlank() && it == first } }
+        }
+    }
+}
+
+enum class CategorySource { MANUAL, LEARNED, RULE, AI, FALLBACK }
+
+data class Categorized(val category: Category, val source: CategorySource)
+
+/** Reduces a bank narration to a stable merchant key, e.g. "ME DC SI 4111XXXX1111 GOOGLEWORKSP" -> "googleworksp". */
+object MerchantKey {
+    private val stop = setOf(
+        "upi", "neft", "imps", "rtgs", "dr", "cr", "pos", "me", "dc", "si", "txn", "intl", "ach", "nach", "ecs",
+        "ref", "netbank", "netbanking", "payment", "paid", "to", "from", "by", "via", "mob", "mb", "ib", "bil",
+        "onl", "transfer", "trf", "fund", "mum", "the", "pvt", "ltd", "private", "limited", "india", "pv", "tl",
+        "bank", "co", "in", "of", "for", "and", "okaxis", "okicici", "oksbi", "okhdfcbank", "ybl", "paytm", "axl",
+        "ibl", "apl", "upiintent", "collect", "request", "debit", "credit", "card", "visa", "mastercard", "rupay",
+        "purchase", "ecom", "vps", "pur", "inr", "at", "on", "new", "delhi", "bengaluru", "bangalore", "mumbai",
+        "chennai", "hyderabad", "pune", "kolkata", "gurgaon", "gurugram", "noida", "jan", "feb", "mar", "apr", "may",
+        "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec", "january", "february", "march", "april", "june",
+        "july", "august", "september", "october", "november", "december", "subs", "cription", "markup", "st",
+    )
+
+    fun of(narration: String): String {
+        val tokens = narration.lowercase().replace(Regex("[^a-z0-9.]+"), " ").split(' ')
+            .map { it.trim('.') }
+            .filter { t -> t.length > 1 && t.none(Char::isDigit) && !t.contains("xx") && t !in stop }
+        val uniq = LinkedHashSet(tokens).take(3)
+        return if (uniq.isEmpty()) narration.lowercase().replace(Regex("[^a-z]"), "").take(20) else uniq.joinToString(" ")
+    }
+}
+
+/**
+ * Rules first: learned corrections (exact merchant key), then built-in keyword rules.
+ * Anything left goes to the on-device model; if that is off, generic transfer keywords, then "Other".
+ */
+class Categorizer(private val learned: Map<String, Category> = emptyMap()) {
+
+    private data class Rule(val category: Category, val keywords: List<String>)
+
+    // Order matters: specific merchants before generic words.
+    private val rules = listOf(
+        Rule(Category.SALARY, listOf("salary", "sal cr", "payroll", "salaries")),
+        Rule(Category.INTEREST, listOf("int.pd", "int pd", "interest", "int.coll", "sb int")),
+        Rule(Category.REFUND, listOf("refund", "reversal", "cashback", "rev ", "chargeback")),
+        Rule(Category.FEES, listOf("markup", "charges", "chrg", "gst", "service tax", "annual fee", "sms alert", "penalty", "dcc", "min bal", "cheque book", "chq book", "fee ")),
+        Rule(Category.CASH, listOf("atm", "nwd", "cash wdl", "cash withdrawal", "atw", "awb", "cwdr", "self wdl")),
+        Rule(Category.RENT, listOf("rent", "nobroker", "housing.com", "nestaway")),
+        Rule(Category.SUBSCRIPTIONS, listOf("netflix", "spotify", "prime video", "primevideo", "hotstar", "jiocinema", "youtube", "googleworksp", "google workspace", "gsuite", "google one", "google play", "apple.com", "itunes", "icloud", "claude", "anthropic", "openai", "chatgpt", "microsoft", "adobe", "notion", "eraser", "github", "zoom", "canva", "linkedin", "figma", "slack", "dropbox", "subscription", "sonyliv", "zee5", "audible", "kindle")),
+        Rule(Category.FOOD, listOf("swiggy", "zomato", "restaurant", "cafe", "coffee", "starbucks", "domino", "pizza", "mcdonald", "kfc", "burger", "eatclub", "oven", "bakery", "food", "kitchen", "biryani", "dhaba", "chai", "haldiram", "subway", "barbeque", "bar ", "pub ", "brew", "dining", "eatery")),
+        Rule(Category.GROCERIES, listOf("bigbasket", "blinkit", "zepto", "instamart", "dmart", "grofers", "jiomart", "more retail", "reliance fresh", "smart bazaar", "natures basket", "supermarket", "grocery", "kirana", "ratnadeep", "spar ", "star bazaar", "milkbasket", "country delight")),
+        Rule(Category.TRANSPORT, listOf("uber", "ola ", "rapido", "namma yatri", "metro", "fastag", "petrol", "fuel", "hpcl", "bpcl", "indian oil", "iocl", "shell", "parking", "blusmart", "toll ")),
+        Rule(Category.TRAVEL, listOf("makemytrip", "goibibo", "cleartrip", "irctc", "indigo", "air india", "airindia", "vistara", "akasa", "spicejet", "oyo", "airbnb", "booking.com", "agoda", "yatra", "ixigo", "redbus", "hotel", "airline", "airport", "travel", "resort", "expedia", "trip ")),
+        Rule(Category.BILLS, listOf("electricity", "bescom", "msedcl", "tata power", "adani electricity", "water ", "gas ", "airtel", "jio", "vodafone", "vi prepaid", "bsnl", "act fibernet", "broadband", "recharge", "dth", "tatasky", "tata play", "bill", "billdesk", "bbps", "lpg", "indane")),
+        Rule(Category.HEALTH, listOf("pharmacy", "apollo", "medplus", "1mg", "netmeds", "pharmeasy", "hospital", "clinic", "diagnostic", "labs ", "practo", "cult", "gym", "fitness", "yoga", "dental", "medical", "chemist", "healthcare")),
+        Rule(Category.ENTERTAINMENT, listOf("bookmyshow", "pvr", "inox", "cinema", "movie", "steam", "playstation", "district", "concert", "gaming")),
+        Rule(Category.EDUCATION, listOf("school", "college", "university", "udemy", "coursera", "tuition", "byju", "unacademy", "academy", "books")),
+        Rule(Category.EMI, listOf("emi ", "loan", "bajaj fin", "home loan", "personal loan", "lending", "credit card payment", "cc payment", "cred club")),
+        Rule(Category.INVESTMENTS, listOf("zerodha", "groww", "upstox", "mutual fund", "sip ", "indian clearing", "iccl", "kuvera", "nps ", "ppf ", "fixed deposit", "recurring deposit", "smallcase", "coin by", "angel one", "mf utility", "bse star", "nse clearing")),
+        Rule(Category.INSURANCE, listOf("insurance", "lic ", "policy", "hdfc life", "icici pru", "star health", "acko", "go digit", "digit insurance", "max life", "tata aia", "bajaj allianz", "premium")),
+        Rule(Category.SHOPPING, listOf("amazon", "flipkart", "myntra", "ajio", "nykaa", "meesho", "tatacliq", "croma", "reliance digital", "decathlon", "ikea", "lifestyle", "shoppers stop", "westside", "h&m", "zara", "uniqlo", "pepperfry", "urban company", "mall ", "store ", "mart ", "retail", "fashion", "electronics")),
+    )
+
+    private val transferWords = listOf("neft", "imps", "rtgs", "upi", "transfer", "trf", "self", "ft ", "fund trf", "mmt", "ib funds")
+
+    private fun normalize(s: String) = " " + s.lowercase().replace(Regex("[^a-z0-9.&]+"), " ").replace(Regex("\\s+"), " ").trim() + " "
+
+    private fun matches(norm: String, kw: String): Boolean {
+        // A keyword ending in a space must match a whole word; otherwise it matches the start of a word.
+        val k = if (kw.endsWith(" ")) normalize(kw) else normalize(kw).trimEnd()
+        return norm.contains(k)
+    }
+
+    /** Learned and built-in rules only. Returns null when the model (or fallback) should decide. */
+    fun byRules(t: Transaction): Categorized? {
+        learned[MerchantKey.of(t.description)]?.let { if (it.allowedFor(t.direction)) return Categorized(it, CategorySource.LEARNED) }
+        val norm = normalize(t.description)
+        for (r in rules) {
+            if (!r.category.allowedFor(t.direction)) continue
+            if (r.keywords.any { matches(norm, it) }) return Categorized(r.category, CategorySource.RULE)
+        }
+        return null
+    }
+
+    /** Used when the model is off or unsure. */
+    fun fallback(t: Transaction): Categorized {
+        val norm = normalize(t.description)
+        if (transferWords.any { matches(norm, it) }) return Categorized(Category.TRANSFERS, CategorySource.FALLBACK)
+        return Categorized(if (t.direction == Direction.CREDIT) Category.INCOME else Category.OTHER, CategorySource.FALLBACK)
+    }
+
+    fun categorize(t: Transaction): Categorized = byRules(t) ?: fallback(t)
+}

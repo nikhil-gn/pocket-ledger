@@ -1,0 +1,113 @@
+package com.pocketledger.app
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import com.pocketledger.core.Categorizer
+import com.pocketledger.core.Category
+import com.pocketledger.core.CategorySource
+import com.pocketledger.core.Layout
+import com.pocketledger.core.LlmPrompts
+import com.pocketledger.core.ParseResult
+import com.pocketledger.core.StatementParser
+import com.pocketledger.core.Transaction
+
+/**
+ * PDF -> words -> transactions -> categories -> database.
+ * Rules first; Qwen only for layouts the parser can't read and for rows no rule matched.
+ */
+class StatementImporter(private val context: Context) {
+
+    data class Outcome(
+        val fileName: String,
+        val found: Int,
+        val added: Int,
+        val duplicates: Int,
+        val result: ParseResult,
+        val usedOcr: Boolean,
+        val usedAiForLayout: Boolean,
+        val aiLabelled: Int,
+        val notes: List<String>,
+    )
+
+    private val db get() = context.app.db
+    private val prefs get() = context.app.prefs
+
+    suspend fun import(uri: Uri, password: String?, progress: (String) -> Unit): Outcome {
+        val name = displayName(uri)
+        val notes = ArrayList<String>()
+        val extracted = PdfTextExtractor(context).extract(uri, password, progress)
+        if (extracted.usedOcr) notes.add("This looked like a scanned PDF, so I read it with on-device text recognition.")
+
+        progress("Finding transactions")
+        var result = StatementParser().parse(extracted.words)
+        var usedAi = false
+        if (!result.looksReliable && prefs.aiParsing && ModelStore.isReady(context)) {
+            progress("Layout not recognised, asking Qwen")
+            val ai = parseWithQwen(extracted.words, progress)
+            if (ai.size > result.transactions.size) {
+                result = ParseResult(ai, null, 0, 0, false, listOf("Rows were read by Qwen; please spot-check them."))
+                usedAi = true
+            }
+        }
+        notes.addAll(result.warnings)
+        val txns = result.transactions
+        if (txns.isEmpty()) return Outcome(name, 0, 0, 0, result, extracted.usedOcr, usedAi, 0, notes)
+
+        progress("Sorting into categories")
+        val categorizer = Categorizer(db.rules())
+        val labelled = txns.map { t ->
+            val c = categorizer.byRules(t) ?: categorizer.fallback(t)
+            t to (c.category to c.source)
+        }
+        val statementId = db.addStatement(name, result.fromDate, result.toDate)
+        val ids = db.insertTxns(statementId, labelled)
+        db.setStatementCount(statementId, ids.size)
+
+        var aiCount = 0
+        if (prefs.aiCategories && ModelStore.isReady(context)) {
+            aiCount = labelWithQwen(db.byIds(ids).filter { it.source == CategorySource.FALLBACK }, progress)
+        }
+        return Outcome(name, txns.size, ids.size, txns.size - ids.size, result, extracted.usedOcr, usedAi, aiCount, notes)
+    }
+
+    /** Asks Qwen to label rows that no rule matched, a few at a time. Returns how many it labelled. */
+    suspend fun labelWithQwen(rows: List<StoredTxn>, progress: (String) -> Unit): Int {
+        var done = 0; var labelled = 0
+        for (batch in rows.chunked(8)) {
+            progress("Qwen is labelling ${done + 1}-${done + batch.size} of ${rows.size}")
+            val items = batch.mapIndexed { i, r -> LlmPrompts.Item(i + 1, r.txn.description, r.txn.direction, r.txn.amountMinor) }
+            val answer = runCatching { Qwen.generate(context, LlmPrompts.categorize(items)) }.getOrElse {
+                throw IllegalStateException("Qwen couldn't run: ${it.message}", it)
+            }
+            val picks = LlmPrompts.parseCategories(answer, items)
+            for ((id, cat) in picks) {
+                if (cat == Category.OTHER) continue
+                db.setCategory(batch[id - 1].id, cat, CategorySource.AI)
+                labelled++
+            }
+            done += batch.size
+        }
+        return labelled
+    }
+
+    private suspend fun parseWithQwen(words: List<com.pocketledger.core.Word>, progress: (String) -> Unit): List<Transaction> {
+        val lines = Layout.lines(words).map { it.text }
+        val chunks = LlmPrompts.chunks(lines)
+        val rows = ArrayList<LlmPrompts.LlmRow>()
+        chunks.forEachIndexed { i, chunk ->
+            progress("Qwen is reading part ${i + 1} of ${chunks.size}")
+            rows += LlmPrompts.parseRows(Qwen.generate(context, LlmPrompts.extractRows(chunk)))
+        }
+        return LlmPrompts.toTransactions(rows)
+    }
+
+    private fun displayName(uri: Uri): String {
+        runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) return c.getString(0) ?: "statement.pdf"
+            }
+        }
+        return uri.lastPathSegment ?: "statement.pdf"
+    }
+}

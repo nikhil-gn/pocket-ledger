@@ -1,0 +1,24 @@
+# Optional: push this folder to a private GitHub repo and GitHub builds the APK for you
+# (Actions tab -> latest run -> Artifacts -> pocket-ledger-apk).
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Test statement parsing
+        run: ./gradlew :core:test --no-daemon
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-ledger-apk
+          path: app/build/outputs/apk/debug/app-debug.apk

@@ -1,0 +1,99 @@
+# Pocket Ledger
+
+An Android app that reads bank statement PDFs **on your phone** and shows where your money went:
+money in and out by category, month by month. Statement reading and categories work offline;
+an optional on-device Qwen model handles merchants and layouts the rules don't know.
+Nothing is uploaded anywhere.
+
+## What it does
+
+- **Import a PDF statement from any bank.** Use *Import PDF*, or "Open with / Share to Pocket Ledger"
+  from your mail or files app. Password-protected PDFs ask for the password. Scanned PDFs are read
+  with on-device text recognition (ML Kit).
+- **Bank-agnostic reading.** The parser finds the table header (date, narration, withdrawal/debit,
+  deposit/credit, balance, in any wording), reads each dated row, joins wrapped narration lines
+  (including across page breaks), and uses the running balance to decide debit vs credit when the
+  columns are missing or ambiguous. It handles newest-first statements, single "Amount + Dr/Cr"
+  columns, signed amounts, `Cr`/`Dr` suffixes, Indian and western digit grouping, and day-first or
+  month-first dates.
+- **Categories that learn.** About 20 standard categories (Food & dining, Groceries, Rent, Travel,
+  Fuel & transport, Bills, Subscriptions, Salary, Transfers, Cash, Fees...). Built-in rules go first,
+  then Qwen for rows the rules don't cover. Tap any transaction to change its category and choose
+  **Remember**: that merchant is labelled that way from then on, and earlier rows from it are fixed too.
+- **Dashboard.** Money in / out / net for any period, a monthly in-vs-out bar chart, category
+  breakdowns for money out and money in, and a category-by-month table. Tap anything to see the
+  transactions behind it.
+- **History grows.** Each statement adds to a local database. Overlapping statements don't double count.
+
+## Phone requirements
+
+| | Without Qwen | With Qwen |
+|---|---|---|
+| Android | 8.0 (API 26) or newer | same |
+| CPU | 64-bit ARM (almost every phone since 2017) | same |
+| RAM | any | 6 GB or more recommended |
+| Storage | ~60 MB | plus ~1.6 GB for the model |
+
+## Build and install
+
+You need Android Studio (Ladybug or newer) or just JDK 17 + the Android SDK.
+
+**Android Studio:** File > Open > this folder. Let Gradle sync, plug in your phone with USB debugging
+on, and press Run.
+
+**Command line:**
+
+```
+./gradlew :core:test            # statement-parsing tests on 5 made-up bank layouts
+./gradlew :app:assembleDebug    # builds app/build/outputs/apk/debug/app-debug.apk
+adb install app/build/outputs/apk/debug/app-debug.apk
+```
+
+Or copy the APK to the phone and open it (Android will ask you to allow installs from that app once).
+
+**No computer set up for Android?** Push this folder to a private GitHub repository. The included
+workflow (`.github/workflows/build-apk.yml`) builds the APK; download it from the run's *Artifacts*.
+
+## The Qwen model
+
+- Model: **Qwen2.5-1.5B-Instruct**, converted for Google's MediaPipe / LiteRT runtime (8-bit,
+  1,280-token context, about 1.6 GB, Apache 2.0 licence), from the `litert-community` page on
+  Hugging Face.
+- It is **not bundled** in the APK (that would make a 1.6 GB app). Open *Settings > Download* once
+  on Wi-Fi. The link is editable in Settings if the file moves.
+- Alternatively download the `.task` file on a computer, copy it to the phone, and use
+  *Settings > Import file*.
+- The app works without the model: rules label most transactions, and anything left is marked
+  Transfers / Other until you fix it or download Qwen. *Settings > Label uncategorised transactions
+  with Qwen now* runs it over older rows.
+
+**Why MediaPipe (LLM Inference) as the runtime:** it is Google's maintained on-device LLM runtime
+for Android, ships as one prebuilt Gradle dependency (no NDK or C++ build), uses the phone GPU when
+available, and has ready-converted Qwen 2.5 models. llama.cpp would also work with Qwen GGUF files
+but needs a native build and JNI glue. The model sits behind a small wrapper (`Qwen.kt`), so swapping
+runtimes later is contained.
+
+## Privacy
+
+Statements, transactions and rules live in the app's private storage (`allowBackup` is off).
+The only network use is the one-time model download. Delete everything from *Settings*.
+
+## Project layout
+
+```
+core/   Pure Kotlin, no Android: statement parser, date/amount parsing, categories and learned
+        rules, dashboard maths, Qwen prompts. Tested on the JVM with made-up PDFs.
+app/    Android app: PDF text extraction (PdfBox-Android), OCR (ML Kit), Qwen (MediaPipe),
+        SQLite storage, and screens built in code (Dashboard, Transactions, Settings).
+tools/make_test_statements.py   Generates the fictional test statements.
+samples/                        Those statements as PDFs, to try the app on your phone.
+```
+
+## Known limits
+
+- Rows are checked against the running balance; the import summary says how many matched. If a
+  statement shows a low match, spot-check it in Transactions.
+- Credit card statements (no running balance) are read, but debit vs credit then relies on columns,
+  `Cr`/`Dr` markers or signs.
+- Qwen 1.5B is small: it is used only for short labelling and as a fallback reader, and its answers
+  are checked against the category list and running balance.

@@ -1,0 +1,328 @@
+{
+ "count": 40,
+ "opening": 8200000,
+ "debit": 6836322,
+ "credit": 13044614,
+ "rows": [
+  {
+   "date": "2026-05-03",
+   "desc": "REFUND-AMAZON SELLER SERVICES-ORDER 402-1234567",
+   "amount": 439042,
+   "dir": "CREDIT",
+   "balance": 8639042,
+   "cat": "REFUND"
+  },
+  {
+   "date": "2026-05-04",
+   "desc": "BILLDESK-BESCOM ELECTRICITY BILL-REF88123",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 8629798,
+   "cat": "BILLS"
+  },
+  {
+   "date": "2026-05-05",
+   "desc": "UPI-ZEPTO MARKETPLACE-ZEPTO@YBL-YESB0YBLUPI-612300001111-GROCERY",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 8620554,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-05-07",
+   "desc": "UPI-PRIYA NAIR-PRIYA.N@OKAXIS-UTIB0000555-612377778888-DINNER SPLIT",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 8611310,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-05-09",
+   "desc": "POS 411111XXXXXX1111 001122 FICTIONAL BOOK HOUSE",
+   "amount": 66556,
+   "dir": "DEBIT",
+   "balance": 8544754,
+   "cat": "OTHER"
+  },
+  {
+   "date": "2026-05-11",
+   "desc": "POS 411111XXXXXX1111 001122 FICTIONAL BOOK HOUSE",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 8535510,
+   "cat": "OTHER"
+  },
+  {
+   "date": "2026-05-12",
+   "desc": "NWD-411111XXXXXX1111-ATM00123-KORAMANGALA",
+   "amount": 32225,
+   "dir": "DEBIT",
+   "balance": 8503285,
+   "cat": "CASH"
+  },
+  {
+   "date": "2026-05-13",
+   "desc": "REFUND-AMAZON SELLER SERVICES-ORDER 402-1234567",
+   "amount": 270346,
+   "dir": "CREDIT",
+   "balance": 8773631,
+   "cat": "REFUND"
+  },
+  {
+   "date": "2026-05-16",
+   "desc": "CREDIT INTEREST CAPITALISED",
+   "amount": 418731,
+   "dir": "CREDIT",
+   "balance": 9192362,
+   "cat": "INTEREST"
+  },
+  {
+   "date": "2026-05-18",
+   "desc": "POS 411111XXXXXX1111 001122 FICTIONAL BOOK HOUSE",
+   "amount": 1253629,
+   "dir": "DEBIT",
+   "balance": 7938733,
+   "cat": "OTHER"
+  },
+  {
+   "date": "2026-05-19",
+   "desc": "POS 411111XXXXXX1111 778812 APOLLO PHARMACY HSR",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 7929489,
+   "cat": "HEALTH"
+  },
+  {
+   "date": "2026-05-21",
+   "desc": "NWD-411111XXXXXX1111-ATM00123-KORAMANGALA",
+   "amount": 594319,
+   "dir": "DEBIT",
+   "balance": 7335170,
+   "cat": "CASH"
+  },
+  {
+   "date": "2026-05-24",
+   "desc": "POS 411111XXXXXX1111 556677 MAKEMYTRIP INDIA PVT LTD",
+   "amount": 1396655,
+   "dir": "DEBIT",
+   "balance": 5938515,
+   "cat": "TRAVEL"
+  },
+  {
+   "date": "2026-05-26",
+   "desc": "DC INTL POS TXN MARKUP+ST 010126-EPR11111",
+   "amount": 966457,
+   "dir": "DEBIT",
+   "balance": 4972058,
+   "cat": "FEES"
+  },
+  {
+   "date": "2026-05-27",
+   "desc": "UPI-PRIYA NAIR-PRIYA.N@OKAXIS-UTIB0000555-612377778888-DINNER SPLIT",
+   "amount": 1301571,
+   "dir": "DEBIT",
+   "balance": 3670487,
+   "cat": "TRANSFERS"
+  },
+  {
+   "date": "2026-05-29",
+   "desc": "POS 411111XXXXXX1111 556677 MAKEMYTRIP INDIA PVT LTD",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 3661243,
+   "cat": "TRAVEL"
+  },
+  {
+   "date": "2026-06-01",
+   "desc": "UPI-ZEPTO MARKETPLACE-ZEPTO@YBL-YESB0YBLUPI-612300001111-GROCERY",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 3651999,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-06-02",
+   "desc": "NEFT DR-SBIN0001234-R K SHARMA-NETBANK, MUM-N123456789-HOUSE RENT",
+   "amount": 167073,
+   "dir": "DEBIT",
+   "balance": 3484926,
+   "cat": "RENT"
+  },
+  {
+   "date": "2026-06-02",
+   "desc": "NWD-411111XXXXXX1111-ATM00123-KORAMANGALA",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 3475682,
+   "cat": "CASH"
+  },
+  {
+   "date": "2026-06-02",
+   "desc": "NWD-411111XXXXXX1111-ATM00123-KORAMANGALA",
+   "amount": 15928,
+   "dir": "DEBIT",
+   "balance": 3459754,
+   "cat": "CASH"
+  },
+  {
+   "date": "2026-06-03",
+   "desc": "NWD-411111XXXXXX1111-ATM00123-KORAMANGALA",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 3450510,
+   "cat": "CASH"
+  },
+  {
+   "date": "2026-06-03",
+   "desc": "REFUND-AMAZON SELLER SERVICES-ORDER 402-1234567",
+   "amount": 91115,
+   "dir": "CREDIT",
+   "balance": 3541625,
+   "cat": "REFUND"
+  },
+  {
+   "date": "2026-06-04",
+   "desc": "ME DC SI 411111XXXXXX1111 NETFLIX.COM",
+   "amount": 17102,
+   "dir": "DEBIT",
+   "balance": 3524523,
+   "cat": "SUBSCRIPTIONS"
+  },
+  {
+   "date": "2026-06-04",
+   "desc": "UPI-SWIGGY-SWIGGY@ICICI-ICIC0DC0099-612345678901-ORDER PAYMENT",
+   "amount": 50902,
+   "dir": "DEBIT",
+   "balance": 3473621,
+   "cat": "FOOD"
+  },
+  {
+   "date": "2026-06-05",
+   "desc": "ME DC SI 411111XXXXXX1111 SPOTIFY INDIA",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 3464377,
+   "cat": "SUBSCRIPTIONS"
+  },
+  {
+   "date": "2026-06-05",
+   "desc": "NWD-411111XXXXXX1111-ATM00123-KORAMANGALA",
+   "amount": 21846,
+   "dir": "DEBIT",
+   "balance": 3442531,
+   "cat": "CASH"
+  },
+  {
+   "date": "2026-06-06",
+   "desc": "BILLDESK-BESCOM ELECTRICITY BILL-REF88123",
+   "amount": 608841,
+   "dir": "DEBIT",
+   "balance": 2833690,
+   "cat": "BILLS"
+  },
+  {
+   "date": "2026-06-08",
+   "desc": "CREDIT INTEREST CAPITALISED",
+   "amount": 290146,
+   "dir": "CREDIT",
+   "balance": 3123836,
+   "cat": "INTEREST"
+  },
+  {
+   "date": "2026-06-11",
+   "desc": "POS 411111XXXXXX1111 001122 FICTIONAL BOOK HOUSE",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 3114592,
+   "cat": "OTHER"
+  },
+  {
+   "date": "2026-06-12",
+   "desc": "NWD-411111XXXXXX1111-ATM00123-KORAMANGALA",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 3105348,
+   "cat": "CASH"
+  },
+  {
+   "date": "2026-06-13",
+   "desc": "UPI-SWIGGY-SWIGGY@ICICI-ICIC0DC0099-612345678901-ORDER PAYMENT",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 3096104,
+   "cat": "FOOD"
+  },
+  {
+   "date": "2026-06-16",
+   "desc": "POS 411111XXXXXX1111 778812 APOLLO PHARMACY HSR",
+   "amount": 69476,
+   "dir": "DEBIT",
+   "balance": 3026628,
+   "cat": "HEALTH"
+  },
+  {
+   "date": "2026-06-17",
+   "desc": "UPI-ZEPTO MARKETPLACE-ZEPTO@YBL-YESB0YBLUPI-612300001111-GROCERY",
+   "amount": 57018,
+   "dir": "DEBIT",
+   "balance": 2969610,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-06-20",
+   "desc": "BILLDESK-BESCOM ELECTRICITY BILL-REF88123",
+   "amount": 9442,
+   "dir": "DEBIT",
+   "balance": 2960168,
+   "cat": "BILLS"
+  },
+  {
+   "date": "2026-06-21",
+   "desc": "NEFT CR-HDFC0000001-GLOBEX SOLUTIONS PVT LTD-SALARY FOR THE MONTH",
+   "amount": 7656620,
+   "dir": "CREDIT",
+   "balance": 10616788,
+   "cat": "SALARY"
+  },
+  {
+   "date": "2026-06-22",
+   "desc": "DC INTL POS TXN MARKUP+ST 010126-EPR11111",
+   "amount": 6115,
+   "dir": "DEBIT",
+   "balance": 10610673,
+   "cat": "FEES"
+  },
+  {
+   "date": "2026-06-24",
+   "desc": "NEFT CR-HDFC0000001-GLOBEX SOLUTIONS PVT LTD-SALARY FOR THE MONTH",
+   "amount": 3878614,
+   "dir": "CREDIT",
+   "balance": 14489287,
+   "cat": "SALARY"
+  },
+  {
+   "date": "2026-06-27",
+   "desc": "UPI-ZEPTO MARKETPLACE-ZEPTO@YBL-YESB0YBLUPI-612300001111-GROCERY",
+   "amount": 9244,
+   "dir": "DEBIT",
+   "balance": 14480043,
+   "cat": "GROCERIES"
+  },
+  {
+   "date": "2026-06-29",
+   "desc": "POS 411111XXXXXX1111 556677 MAKEMYTRIP INDIA PVT LTD",
+   "amount": 2632,
+   "dir": "DEBIT",
+   "balance": 14477411,
+   "cat": "TRAVEL"
+  },
+  {
+   "date": "2026-07-01",
+   "desc": "ME DC SI 411111XXXXXX1111 NETFLIX.COM",
+   "amount": 69119,
+   "dir": "DEBIT",
+   "balance": 14408292,
+   "cat": "SUBSCRIPTIONS"
+  }
+ ]
+}
