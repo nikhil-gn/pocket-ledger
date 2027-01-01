@@ -12,7 +12,10 @@ data class RecurringPayment(
     val lastDate: LocalDate,
     /** When the next one is likely, going by the usual day of the month. */
     val nextDate: LocalDate,
-)
+) {
+    /** Spend (bills, rent, EMIs, subscriptions) or money moved: transfers out and investments. */
+    val type: TxnType get() = TxnType.of(category, Direction.DEBIT)
+}
 
 object RecurringDetector {
 

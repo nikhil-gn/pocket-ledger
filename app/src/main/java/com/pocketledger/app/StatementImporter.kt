@@ -88,39 +88,47 @@ class StatementImporter(private val context: Context) {
         val ids = db.insertTxns(statementId, labelled)
         db.setStatementCount(statementId, ids.size)
 
-        var aiCount = 0
-        if (prefs.aiCategories && ModelStore.isReady(context)) {
-            aiCount = runCatching { labelWithQwen(db.byIds(ids).filter { needsCategory(it.category, it.source) }, progress) }
-                .getOrElse { notes.add("Smart sorting couldn't run this time: ${it.message}"); 0 }
-        }
+        // Smart sorting runs afterwards in the background (SmartSortingService), so saving takes seconds.
+        val aiCount = 0
         val unsorted = db.byIds(ids).count { needsCategory(it.category, it.source) }
         return Outcome(p.fileName, txns.size, ids.size, txns.size - ids.size, p.result, p.usedOcr, p.usedAiForLayout, aiCount, notes, unsorted)
     }
 
     /** Asks Qwen to label rows that no rule matched, a few at a time. Returns how many it labelled. */
+    /**
+     * Asks Qwen to label rows that no rule matched. Rows are grouped by payee, so one answer covers every payment
+     * to the same payee, and each payee is described briefly. Returns how many rows it changed.
+     */
     suspend fun labelWithQwen(
         rows: List<StoredTxn>,
         progress: (String) -> Unit,
         changes: MutableList<Change>? = null,
         onDone: (Int) -> Unit = {},
     ): Int {
-        var done = 0; var labelled = 0
-        for (batch in rows.chunked(8)) {
-            progress("Sorting ${done + 1} to ${done + batch.size} of ${rows.size} payments")
-            val items = batch.mapIndexed { i, r -> LlmPrompts.Item(i + 1, r.txn.description, r.txn.direction, r.txn.amountMinor) }
+        val groups = rows.groupBy { (it.merchant.ifBlank { it.txn.description }) to it.txn.direction }.values.toList()
+        var done = 0; var payeesDone = 0; var labelled = 0
+        for (batch in groups.chunked(10)) {
+            progress("Sorting payees ${payeesDone + 1} to ${payeesDone + batch.size} of ${groups.size} (${rows.size} payments)")
+            val items = batch.mapIndexed { i, g ->
+                val r = g.first()
+                val typical = g.map { it.txn.amountMinor }.sorted()[g.size / 2]
+                LlmPrompts.Item(i + 1, LlmPrompts.shortLabel(r.txn.description) + (if (g.size > 1) " (${g.size} payments)" else ""), r.txn.direction, typical)
+            }
             val answer = runCatching { Qwen.generate(context, LlmPrompts.categorize(items)) }.getOrElse {
                 throw IllegalStateException("Qwen couldn't run: ${it.message}", it)
             }
             val picks = LlmPrompts.parseCategories(answer, items)
             for ((id, cat) in picks) {
                 if (cat == Category.OTHER) continue
-                val row = batch[id - 1]
-                if (!cat.allowedFor(row.txn.direction) || cat == row.category) continue
-                db.setCategory(row.id, cat, CategorySource.AI)
-                changes?.add(Change(row.id, row.category, row.source, cat))
-                labelled++
+                for (row in batch[id - 1]) {
+                    if (!cat.allowedFor(row.txn.direction) || cat == row.category) continue
+                    db.setCategory(row.id, cat, CategorySource.AI)
+                    changes?.add(Change(row.id, row.category, row.source, cat))
+                    labelled++
+                }
             }
-            done += batch.size
+            done += batch.sumOf { it.size }
+            payeesDone += batch.size
             onDone(done)
         }
         return labelled

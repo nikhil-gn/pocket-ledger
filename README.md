@@ -5,6 +5,14 @@ money in and out by category, month by month. Statement reading and categories w
 an optional on-device Qwen model handles merchants and layouts the rules don't know.
 Nothing is uploaded anywhere.
 
+## What's new in 0.3.1
+
+- Importing is fast again: the statement is saved with the rules first, and smart sorting then runs in the background with a notification. Home shows its progress, with a Sort later link; the notification has Stop.
+- Smart sorting asks once per payee, not once per payment, and describes each payee briefly ("UPI to shop: …") instead of sending the bank's full text. Ten payees go in one question.
+- Recurring payments are split into Bills & subscriptions and Transfers & savings, each with its own monthly total.
+- Amounts show in whole rupees everywhere, rounded to the nearest rupee. Refunds show "Refund" as how they were paid.
+- A second made-up test statement: `samples/peacock-lane-bank-statement-2026.pdf` (fictional Peacock Lane Bank, July to December 2026, a different layout, and 20 local payees that no rule knows). Made by `tools/make_second_statement.py`.
+
 ## What's new in 0.3.0 (release 2)
 
 - Statements are saved under a bank account. The app suggests the bank and the account's last four digits from the statement, and you can pick an existing account or rename it. Accounts you had before are kept under "My account", which you can rename in You.

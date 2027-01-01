@@ -30,7 +30,7 @@ abstract class BaseActivity : Activity() {
     private val watch = object : Runnable {
         override fun run() {
             val v = SmartSorting.version
-            if (seenVersion != -1 && v != seenVersion && !SmartSorting.busy) reload()
+            if (seenVersion != -1 && v != seenVersion) reload()
             seenVersion = v
             watcher.postDelayed(this, 2000)
         }
@@ -133,7 +133,12 @@ abstract class BaseActivity : Activity() {
         val b = AlertDialog.Builder(this).setTitle(if (results.any { it.found > 0 }) "Your statement is in" else "Nothing added")
             .setMessage(lines.joinToString("\n\n"))
         val busyNow = SmartSorting.busy
-        if (unsorted > 0 && !ModelStore.isReady(this) && !busyNow) {
+        if (unsorted > 0 && ModelStore.isReady(this) && app.prefs.aiCategories) {
+            // Saved already; sort in the background so nobody waits on the model.
+            if (!busyNow) startSmartSorting(this, SmartSortingService.ACTION_SORT)
+            b.setMessage(lines.joinToString("\n\n") + "\n\n$unsorted payments need a category. Smart sorting is working on them in the background, one question per payee. You can keep using the app.")
+            b.setPositiveButton("See my money", null)
+        } else if (unsorted > 0 && !ModelStore.isReady(this) && !busyNow) {
             b.setMessage(lines.joinToString("\n\n") + "\n\n$unsorted payments in this statement need a category. Smart sorting can sort most of them on this phone. It's a one-time 1.6 GB download that runs in the background; Wi-Fi is best.")
             b.setPositiveButton("Download smart sorting") { _, _ -> startModelDownload() }
             b.setNegativeButton("Not now", null)

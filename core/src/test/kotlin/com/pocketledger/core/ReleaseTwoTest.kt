@@ -61,4 +61,21 @@ class ReleaseTwoTest {
         assertEquals(6, r[0].months)
         assertTrue(r.none { it.payee.contains("Gym") }, "stopped payments are left out")
     }
+
+    @Test fun shortLabelsAndRefundMethod() {
+        assertEquals("UPI to shop: Annapoorna Tiffin Centre", LlmPrompts.shortLabel("UPI/P2M/312345678901/ANNAPOORNA TIFFIN CENTRE"))
+        assertEquals("UPI to person: Ravi Kumar", LlmPrompts.shortLabel("UPI/P2A/312345678901/RAVI KUMAR"))
+        assertEquals("Refund", PayeeParser.parse("REFUND-AMAZON SELLER SERVICES-ORDER 408-2299331").method)
+        assertTrue(!LlmPrompts.categorize(listOf(LlmPrompts.Item(1, "x", Direction.DEBIT, 25050))).contains("250.50"), "no paise in prompts")
+    }
+
+    @Test fun recurringSplitsBillsFromTransfers() {
+        val d = LocalDate.of(2026, 1, 1)
+        val rent = RecurringPayment("A", Category.RENT, 1, 3, d, d)
+        val self = RecurringPayment("B", Category.TRANSFERS, 1, 3, d, d)
+        val sip = RecurringPayment("C", Category.INVESTMENTS, 1, 3, d, d)
+        assertEquals(TxnType.SPEND, rent.type)
+        assertEquals(TxnType.TRANSFER_OUT, self.type)
+        assertEquals(TxnType.INVESTMENTS, sip.type)
+    }
 }

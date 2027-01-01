@@ -173,7 +173,12 @@ class MainActivity : BaseActivity() {
             gravity = Gravity.CENTER_VERTICAL
             addView(vbox().apply {
                 addView(label(if (unsorted == 1) "1 payment in ${period.label} needs a category" else "$unsorted payments in ${period.label} need a category", 15f, bold = true))
-                addView(label(if (SmartSorting.phase == SmartSorting.Phase.SORTING) "Smart sorting is working on them now." else "Tap to sort them. Your answers are remembered.", 13f, Palette.muted))
+                val sorting = SmartSorting.busy && SmartSorting.phase == SmartSorting.Phase.SORTING
+                addView(label(if (sorting) "Smart sorting is on it: ${SmartSorting.sortDone} of ${SmartSorting.sortTotal} payments so far." else "Tap to sort them. Your answers are remembered.", 13f, Palette.muted))
+                if (sorting) addView(label("Sort later", 14f, Palette.periwinkleDeep, bold = true).apply {
+                    setPadding(0, dp(8), dp(16), dp(2))
+                    setOnClickListener { SmartSortingService.stop(this@MainActivity); text = "Stopping after this batch…" }
+                })
             }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(label("›", 22f, Palette.inkAmber, bold = true))
             setOnClickListener { openActivity(period, unsortedOnly = true) }
@@ -223,13 +228,32 @@ class MainActivity : BaseActivity() {
         if (rec.isEmpty()) return
         val dayFmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)
         content.addView(card().apply {
-            addView(hbox().apply {
-                addView(label("Recurring payments", 16f, bold = true), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(label("${fmtMoney(rec.sumOf { it.typicalMinor })} a month", 14f, Palette.muted))
-            })
+            addView(label("Recurring payments", 16f, bold = true))
             addView(label("Paid about once a month, for about the same amount", 13f, Palette.muted))
-            val shown = if (showAllRecurring) rec else rec.take(5)
-            shown.forEach { r ->
+            val bills = rec.filter { it.type == TxnType.SPEND }
+            val moved = rec.filter { it.type != TxnType.SPEND }
+            fun section(title: String, list: List<com.pocketledger.core.RecurringPayment>) {
+                if (list.isEmpty()) return
+                addView(hbox().apply {
+                    setPadding(0, dp(14), 0, 0)
+                    addView(label(title, 14f, Palette.muted, bold = true), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(label("${fmtMoney(list.sumOf { it.typicalMinor })} a month", 14f, Palette.muted))
+                })
+                (if (showAllRecurring) list else list.take(4)).forEach { r -> recurringRow(this, r, dayFmt) }
+            }
+            section("Bills & subscriptions", bills)
+            section("Transfers & savings", moved)
+            val hidden = (bills.size - 4).coerceAtLeast(0) + (moved.size - 4).coerceAtLeast(0)
+            if (hidden > 0 || showAllRecurring) addView(label(if (showAllRecurring) "Show fewer" else "$hidden more ›", 14f, Palette.periwinkleDeep, bold = true).apply {
+                setPadding(0, dp(12), 0, dp(2))
+                setOnClickListener { showAllRecurring = !showAllRecurring; render() }
+            })
+        }, lp().apply { topMargin = dp(10) })
+    }
+
+    private fun recurringRow(parent: LinearLayout, r: com.pocketledger.core.RecurringPayment, dayFmt: java.time.format.DateTimeFormatter) {
+        parent.apply {
+            run {
                 addView(hbox().apply {
                     setPadding(0, dp(10), 0, dp(2))
                     addView(avatar(r.payee, Palette.forCategory(r.category), 34))
@@ -247,11 +271,7 @@ class MainActivity : BaseActivity() {
                     }
                 })
             }
-            if (rec.size > 5) addView(label(if (showAllRecurring) "Show fewer" else "${rec.size - 5} more ›", 14f, Palette.periwinkleDeep, bold = true).apply {
-                setPadding(0, dp(12), 0, dp(2))
-                setOnClickListener { showAllRecurring = !showAllRecurring; render() }
-            })
-        }, lp().apply { topMargin = dp(10) })
+        }
     }
 
     private fun renderTrend(v: PeriodView, period: Period) {

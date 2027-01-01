@@ -19,11 +19,22 @@ object LlmPrompts {
         val cats = Category.entries.joinToString(", ") { it.label }
         val system = "You label Indian bank transactions with a spending category. Answer only with lines of the form id|Category. Use exactly one of these categories: $cats."
         val lines = items.joinToString("\n") { i ->
-            "${i.id}|${if (i.direction == Direction.DEBIT) "money out" else "money in"}|${Money.format(i.amountMinor, "Rs ")}|${i.description.take(90)}"
+            "${i.id}|${if (i.direction == Direction.DEBIT) "out" else "in"}|${Money.format(i.amountMinor, "Rs ", decimals = false)}|${i.description.take(70)}"
         }
         val user = "Label each transaction. Salary, Interest and Refunds are only for money in.\n" +
             "Example answer:\n1|Food & dining\n2|Transfers\n\nTransactions:\n$lines"
         return chat(system, user)
+    }
+
+    /**
+     * A short description for the model: how it was paid and to whom ("UPI to shop: Sri Durga Provisions"),
+     * instead of the bank's full text with reference numbers. Fewer words to read makes each answer faster.
+     */
+    fun shortLabel(narration: String): String {
+        val p = PayeeParser.parse(narration)
+        val how = when (p.merchant) { true -> "UPI to shop"; false -> "UPI to person"; null -> p.method }
+        val generic = p.name.isBlank() || p.name.equals("UPI payment", true) || p.name.length < 3
+        return if (generic) narration.replace(Regex("\\d{6,}"), "").replace(Regex("\\s+"), " ").trim().take(60) else "$how: ${p.name}"
     }
 
     fun parseCategories(response: String, items: List<Item>): Map<Int, Category> {

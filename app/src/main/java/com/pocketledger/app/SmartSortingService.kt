@@ -100,27 +100,35 @@ class SmartSortingService : Service() {
 
     private fun sortNow() {
         val db = app.db
-        val rows = db.needingAi().filter { needsCategory(it.category, it.source) }
-        SmartSorting.sortTotal = rows.size
-        SmartSorting.sortDone = 0
-        if (rows.isEmpty()) { finish(SmartSorting.Phase.READY, null, sorted = 0, considered = 0); return }
-        SmartSorting.set(SmartSorting.Phase.SORTING)
+        val seen = HashSet<Long>()
         val changes = ArrayList<StatementImporter.Change>()
-        try {
-            runBlocking {
-                StatementImporter(this@SmartSortingService).labelWithQwen(rows, { text ->
-                    goForeground("Sorting payments", text, rows.size, SmartSorting.sortDone)
-                }, changes) { done ->
-                    SmartSorting.sortDone = done
-                    if (SmartSorting.stopRequested) throw ModelStore.Stopped()
+        SmartSorting.sortDone = 0
+        SmartSorting.sortTotal = 0
+        // A statement added while sorting runs gets picked up in the next round.
+        for (round in 0 until 3) {
+            val rows = db.needingAi().filter { needsCategory(it.category, it.source) && it.id !in seen }
+            if (rows.isEmpty() || SmartSorting.stopRequested) break
+            seen += rows.map { it.id }
+            val base = SmartSorting.sortDone
+            SmartSorting.sortTotal += rows.size
+            SmartSorting.set(SmartSorting.Phase.SORTING)
+            try {
+                runBlocking {
+                    StatementImporter(this@SmartSortingService).labelWithQwen(rows, { text ->
+                        goForeground("Sorting payments", text, SmartSorting.sortTotal, SmartSorting.sortDone)
+                    }, changes) { done ->
+                        SmartSorting.sortDone = base + done
+                        SmartSorting.bump()
+                        if (SmartSorting.stopRequested) throw ModelStore.Stopped()
+                    }
                 }
+            } catch (e: ModelStore.Stopped) {
+                break
             }
-        } catch (e: ModelStore.Stopped) {
-            // Keep what was sorted so far; it can still be undone.
-        } finally {
-            SmartSorting.saveUndo(this, changes)
         }
-        finish(SmartSorting.Phase.READY, null, sorted = changes.size, considered = rows.size)
+        // Keep what was sorted so far; it can still be undone.
+        SmartSorting.saveUndo(this, changes)
+        finish(SmartSorting.Phase.READY, null, sorted = if (seen.isEmpty()) 0 else changes.size, considered = seen.size)
     }
 
     private fun finish(phase: SmartSorting.Phase, error: String?, sorted: Int = -1, considered: Int = 0) {
@@ -208,6 +216,7 @@ object SmartSorting {
         private set
 
     fun set(p: Phase) { phase = p; version++ }
+    fun bump() { version++ }
 
     private fun undoFile(c: Context) = File(c.filesDir, "last-smart-sort.json")
 

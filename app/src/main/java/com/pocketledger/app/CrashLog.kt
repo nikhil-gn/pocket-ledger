@@ -35,4 +35,4 @@ object CrashLog {
     }
 }
 
-object BuildInfo { const val VERSION = "0.3.0" }
+object BuildInfo { const val VERSION = "0.3.1" }

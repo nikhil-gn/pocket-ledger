@@ -295,7 +295,7 @@ class TransactionsActivity : BaseActivity() {
     private fun editCategory(r: Item.Row) {
         hideKeyboard()
         val s = r.s
-        val full = Money.format(s.txn.amountMinor)
+        val full = Money.format(s.txn.amountMinor, decimals = false)
         scope.launch {
             val similar = withContext(Dispatchers.IO) { app.db.similarCount(s.merchant, s.id) }
             val dlg = android.app.Dialog(this@TransactionsActivity)

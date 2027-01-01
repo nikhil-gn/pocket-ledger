@@ -40,6 +40,7 @@ object PayeeParser {
             Regex("\\bRTGS\\b").containsMatchIn(up) -> "RTGS"
             Regex("\\b(ACH|NACH|ECS)\\b").containsMatchIn(up) -> "Auto-debit"
             up.contains("BILLDESK") || up.contains("BBPS") -> "Bill pay"
+            Regex("\\b(REFUND|REVERSAL|CASHBACK|CHARGEBACK)\\b").containsMatchIn(up) -> "Refund"
             Regex("^(POS|ME DC|DC |VPS|PUR )|\\bPOS\\b").containsMatchIn(up) || up.contains("XXXX") -> "Card"
             else -> "Bank"
         }
