@@ -4,6 +4,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
 class CoreLogicTest {
@@ -124,12 +125,29 @@ class ReleaseOneTest {
 
     @Test fun merchantUpiIsSpendNotTransfer() {
         val c = Categorizer()
-        val shop = c.categorize(t("/UPI/Demo Bank Ltd 009 UPI/P2M/612345997203/SAI VEGETABLES"))
+        val shop = c.categorize(t("/UPI/Demo Bank Ltd 009 UPI/P2M/612345997203/SRI GANESH ENTERPRISES"))
         assertEquals(Category.OTHER, shop.category)
         assertEquals(TxnType.SPEND, TxnType.of(shop.category, Direction.DEBIT))
         val person = c.categorize(t("/UPI/Demo Bank Ltd 009 UPI/P2A/612345997203/RAVI KUMAR"))
         assertEquals(Category.TRANSFERS, person.category)
         assertEquals(Category.REFUND, c.categorize(t("UPI/CRADJ/406219838691/18.03.2027", Direction.CREDIT)).category)
+    }
+
+    @Test fun releaseOnePointOneRuleGaps() {
+        val c = Categorizer()
+        fun cat(n: String, d: Direction = Direction.DEBIT) = c.categorize(t(n, d)).category
+        assertEquals(Category.SALARY, cat("NEFT CR-XXXX0000001-ACME SOFTWARE PVT LTD-ANNUAL BONUS FY26", Direction.CREDIT))
+        assertEquals(Category.REFUND, cat("NEFT CR-XXXX0000001-ITD TAX REFUND-AY 2026-27", Direction.CREDIT))
+        assertEquals(Category.EDUCATION, cat("NEFT DR-XXXX0009999-SUNBEAM PRESCHOOL-NETBANK-TERM FEES"))
+        assertEquals(Category.INSURANCE, cat("BILLDESK-STAR HEALTH INSURANCE FAMILY FLOATER-REF1"))
+        assertEquals(Category.GROCERIES, cat("UPI/P2M/612345997203/SAI VEGETABLES"))
+        assertEquals(Category.GROCERIES, cat("UPI/P2M/612345997203/NANDINI MILK PARLOUR"))
+        assertEquals(Category.GROCERIES, cat("UPI/P2M/612345997203/SRI DURGA PROVISIONS"))
+        assertEquals(Category.TRAVEL, cat("UPI/P2M/612345997203/SEASIDE HOLIDAY VILLAGE"))
+        assertEquals(Category.SHOPPING, cat("POS 411111XXXXXX4242 SRI GOLD JEWELLERS"))
+        assertTrue(needsCategory(Category.OTHER, CategorySource.FALLBACK))
+        assertTrue(!needsCategory(Category.TRANSFERS, CategorySource.FALLBACK))
+        assertTrue(!needsCategory(Category.OTHER, CategorySource.MANUAL))
     }
 
     @Test fun twoTiers() {

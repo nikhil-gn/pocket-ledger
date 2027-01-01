@@ -5,6 +5,15 @@ money in and out by category, month by month. Statement reading and categories w
 an optional on-device Qwen model handles merchants and layouts the rules don't know.
 Nothing is uploaded anywhere.
 
+## What's new in 0.2.1
+
+- Activity and You refresh every time you open them, so new statements show up straight away.
+- Smart sorting downloads inside the app, in the background, with a progress notification. It resumes if the connection drops, and you can stop and continue it. Android's download service is no longer used; some phones refused the app's folder.
+- When the download finishes, the payments that need a category are sorted automatically. You shows how many were sorted, with Undo.
+- Rule fixes: bonuses and incentives count as salary, preschool and daycare fees as Education, health insurance paid through a bill-pay service as Insurance, local shops (provisions, milk, vegetables) as Groceries, holiday resorts as Travel, jewellers as Shopping.
+- One count of payments that need a category everywhere, for the period shown. Payments to people that already count as transfers aren't included.
+- You shows only the actions that make sense for the model's state. The period switch stays pinned at the top of Home.
+
 ## What's new in 0.2.0 (release 1 of the redesign)
 
 - **Two tiers:** Money in and Money out on top; under them earnings, refunds and transfers in, and spend, investments and transfers out. Categories sit under those. Filter on either tier or both.
@@ -69,13 +78,14 @@ workflow (`.github/workflows/build-apk.yml`) builds the APK; download it from th
 - Model: **Qwen2.5-1.5B-Instruct**, converted for Google's MediaPipe / LiteRT runtime (8-bit,
   1,280-token context, about 1.6 GB, Apache 2.0 licence), from the `litert-community` page on
   Hugging Face.
-- It is **not bundled** in the APK (that would make a 1.6 GB app). Open *Settings > Download* once
-  on Wi-Fi. The link is editable in Settings if the file moves.
+- It is **not bundled** in the APK (that would make a 1.6 GB app). Tap *You > Download* once
+  on Wi-Fi; it downloads in the background with a notification. The link is editable under
+  *You > Advanced* if the file moves.
 - Alternatively download the `.task` file on a computer, copy it to the phone, and use
-  *Settings > Import file*.
+  *You > Import file*.
 - The app works without the model: rules label most transactions, and anything left is marked
-  Transfers / Other until you fix it or download Qwen. *Settings > Label uncategorised transactions
-  with Qwen now* runs it over older rows.
+  Transfers / Other until you fix it or download Qwen. *You > Sort N payments now* runs it over
+  older rows.
 
 **Why MediaPipe (LLM Inference) as the runtime:** it is Google's maintained on-device LLM runtime
 for Android, ships as one prebuilt Gradle dependency (no NDK or C++ build), uses the phone GPU when

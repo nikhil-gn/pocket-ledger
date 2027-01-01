@@ -24,6 +24,20 @@ abstract class BaseActivity : Activity() {
 
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 
+    // Redraw when smart sorting finishes in the background while this screen is open.
+    private val watcher = android.os.Handler(android.os.Looper.getMainLooper())
+    private var seenVersion = -1
+    private val watch = object : Runnable {
+        override fun run() {
+            val v = SmartSorting.version
+            if (seenVersion != -1 && v != seenVersion && !SmartSorting.busy) reload()
+            seenVersion = v
+            watcher.postDelayed(this, 2000)
+        }
+    }
+    override fun onResume() { super.onResume(); seenVersion = SmartSorting.version; watcher.postDelayed(watch, 2000) }
+    override fun onPause() { watcher.removeCallbacks(watch); super.onPause() }
+
     fun pickPdf() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -103,22 +117,23 @@ abstract class BaseActivity : Activity() {
         lines += problems
         val b = AlertDialog.Builder(this).setTitle(if (results.any { it.found > 0 }) "Your statement is in" else "Nothing added")
             .setMessage(lines.joinToString("\n\n"))
-        if (unsorted > 0 && !ModelStore.isReady(this)) {
-            b.setMessage(lines.joinToString("\n\n") + "\n\n$unsorted payments didn't match a known shop. Smart sorting can sort most of them on this phone. It's a one-time 1.6 GB download; Wi-Fi is best.")
+        val busyNow = SmartSorting.busy
+        if (unsorted > 0 && !ModelStore.isReady(this) && !busyNow) {
+            b.setMessage(lines.joinToString("\n\n") + "\n\n$unsorted payments in this statement need a category. Smart sorting can sort most of them on this phone. It's a one-time 1.6 GB download that runs in the background; Wi-Fi is best.")
             b.setPositiveButton("Download smart sorting") { _, _ -> startModelDownload() }
             b.setNegativeButton("Not now", null)
-        } else b.setPositiveButton("See my money", null)
+        } else {
+            if (unsorted > 0) b.setMessage(lines.joinToString("\n\n") + "\n\n$unsorted payments in this statement need a category. You can sort them from Home.")
+            b.setPositiveButton("See my money", null)
+        }
         b.show()
     }
 
     private fun startModelDownload() {
-        try {
-            app.prefs.downloadId = ModelStore.startDownload(this, app.prefs.modelUrl)
-            android.widget.Toast.makeText(this, "Downloading smart sorting. You can keep using the app.", android.widget.Toast.LENGTH_LONG).show()
-        } catch (e: Exception) {
-            AlertDialog.Builder(this).setMessage("The download couldn't start: ${e.message}. You can try again from You → Smart sorting.")
-                .setPositiveButton("OK", null).show()
-        }
+        val err = startSmartSorting(this, SmartSortingService.ACTION_DOWNLOAD)
+        if (err != null) AlertDialog.Builder(this).setMessage("The download couldn't start: $err. You can try again from You.")
+            .setPositiveButton("OK", null).show()
+        else android.widget.Toast.makeText(this, "Downloading smart sorting in the background. You can keep using the app, or close it.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     protected fun fmtMoney(minor: Long) = Money.format(minor, decimals = false)
@@ -127,4 +142,12 @@ abstract class BaseActivity : Activity() {
         const val REQ_PDF = 41
         const val SAMPLE_NAME = "Sample statement (made-up)"
     }
+}
+
+/** Asks once for permission to show the progress notification (Android 13+), then starts the background work. Returns an error, or null. */
+fun startSmartSorting(activity: Activity, action: String): String? {
+    if (android.os.Build.VERSION.SDK_INT >= 33 &&
+        activity.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) runCatching { activity.requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 51) }
+    return runCatching { SmartSortingService.start(activity, action) }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
 }

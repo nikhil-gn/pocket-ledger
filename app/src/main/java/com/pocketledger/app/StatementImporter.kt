@@ -11,6 +11,7 @@ import com.pocketledger.core.LlmPrompts
 import com.pocketledger.core.ParseResult
 import com.pocketledger.core.StatementParser
 import com.pocketledger.core.Transaction
+import com.pocketledger.core.needsCategory
 
 /**
  * PDF -> words -> transactions -> categories -> database.
@@ -30,6 +31,9 @@ class StatementImporter(private val context: Context) {
         val notes: List<String>,
         val unsorted: Int = 0,
     )
+
+    /** One category change made by Qwen, kept so it can be undone. */
+    data class Change(val id: Long, val before: Category, val beforeSource: CategorySource, val after: Category)
 
     private val db get() = context.app.db
     private val prefs get() = context.app.prefs
@@ -67,17 +71,23 @@ class StatementImporter(private val context: Context) {
 
         var aiCount = 0
         if (prefs.aiCategories && ModelStore.isReady(context)) {
-            aiCount = labelWithQwen(db.byIds(ids).filter { it.source == CategorySource.FALLBACK }, progress)
+            aiCount = runCatching { labelWithQwen(db.byIds(ids).filter { needsCategory(it.category, it.source) }, progress) }
+                .getOrElse { notes.add("Smart sorting couldn't run this time: ${it.message}"); 0 }
         }
-        val unsorted = db.byIds(ids).count { it.source == CategorySource.FALLBACK }
+        val unsorted = db.byIds(ids).count { needsCategory(it.category, it.source) }
         return Outcome(name, txns.size, ids.size, txns.size - ids.size, result, extracted.usedOcr, usedAi, aiCount, notes, unsorted)
     }
 
     /** Asks Qwen to label rows that no rule matched, a few at a time. Returns how many it labelled. */
-    suspend fun labelWithQwen(rows: List<StoredTxn>, progress: (String) -> Unit): Int {
+    suspend fun labelWithQwen(
+        rows: List<StoredTxn>,
+        progress: (String) -> Unit,
+        changes: MutableList<Change>? = null,
+        onDone: (Int) -> Unit = {},
+    ): Int {
         var done = 0; var labelled = 0
         for (batch in rows.chunked(8)) {
-            progress("Qwen is labelling ${done + 1}-${done + batch.size} of ${rows.size}")
+            progress("Sorting ${done + 1} to ${done + batch.size} of ${rows.size} payments")
             val items = batch.mapIndexed { i, r -> LlmPrompts.Item(i + 1, r.txn.description, r.txn.direction, r.txn.amountMinor) }
             val answer = runCatching { Qwen.generate(context, LlmPrompts.categorize(items)) }.getOrElse {
                 throw IllegalStateException("Qwen couldn't run: ${it.message}", it)
@@ -85,10 +95,14 @@ class StatementImporter(private val context: Context) {
             val picks = LlmPrompts.parseCategories(answer, items)
             for ((id, cat) in picks) {
                 if (cat == Category.OTHER) continue
-                db.setCategory(batch[id - 1].id, cat, CategorySource.AI)
+                val row = batch[id - 1]
+                if (!cat.allowedFor(row.txn.direction) || cat == row.category) continue
+                db.setCategory(row.id, cat, CategorySource.AI)
+                changes?.add(Change(row.id, row.category, row.source, cat))
                 labelled++
             }
             done += batch.size
+            onDone(done)
         }
         return labelled
     }

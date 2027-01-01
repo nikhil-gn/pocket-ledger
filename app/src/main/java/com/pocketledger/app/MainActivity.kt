@@ -20,6 +20,7 @@ import com.pocketledger.core.LedgerEntry
 import com.pocketledger.core.Period
 import com.pocketledger.core.PeriodView
 import com.pocketledger.core.TxnType
+import com.pocketledger.core.needsCategory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,6 +31,8 @@ import java.time.YearMonth
 class MainActivity : BaseActivity() {
 
     private lateinit var content: LinearLayout
+    /** Title and period switch, pinned above the scrolling cards so the period stays in view. */
+    private lateinit var header: LinearLayout
     private lateinit var scroll: ScrollView
     private var rows: List<StoredTxn> = emptyList()
     private var entries: List<LedgerEntry> = emptyList()
@@ -41,7 +44,9 @@ class MainActivity : BaseActivity() {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         content = vbox().apply { setPadding(dp(16), 0, dp(16), dp(20)) }
         scroll = ScrollView(this).apply { addView(content) }
+        header = vbox().apply { setBackgroundColor(Palette.bg); setPadding(0, 0, 0, dp(6)); elevation = dp(2).toFloat() }
         val root = vbox().apply { setBackgroundColor(Palette.bg) }
+        root.addView(header)
         root.addView(scroll, lp(h = 0, weight = 1f))
         root.addView(bottomNav(Tab.HOME))
         setContentView(root)
@@ -93,8 +98,12 @@ class MainActivity : BaseActivity() {
 
     private fun render() {
         content.removeAllViews()
-        if (entries.isEmpty()) { renderWelcome(); return }
-        content.addView(topBar("Pocket Ledger", "+" to { pickPdf() }), lp().apply { leftMargin = -dp(16); rightMargin = -dp(16) })
+        header.removeAllViews()
+        if (entries.isEmpty()) { header.visibility = View.GONE; renderWelcome(); return }
+        header.visibility = View.VISIBLE
+        header.addView(topBar("Pocket Ledger", "+" to { pickPdf() }))
+        val controls = vbox().apply { setPadding(dp(16), 0, dp(16), 0) }
+        header.addView(controls)
 
         val sample = app.db.statements().let { s -> s.isNotEmpty() && s.all { it.name == SAMPLE_NAME } }
         if (sample) content.addView(card().apply {
@@ -104,16 +113,16 @@ class MainActivity : BaseActivity() {
                 addView(primaryButton("Add my statement") { pickPdf() }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(button("Remove sample") { removeSample() }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(8) })
             }, lp().apply { topMargin = dp(8) })
-        }, lp().apply { bottomMargin = dp(10) })
+        }, lp().apply { topMargin = dp(8); bottomMargin = dp(2) })
 
         val period = currentPeriod()
         val g = Granularity.entries
-        content.addView(segmented(g.map { it.label }, g.indexOf(period.granularity)) { i ->
+        controls.addView(segmented(g.map { it.label }, g.indexOf(period.granularity)) { i ->
             val anchor = period.start ?: entries.maxOf { it.txn.date }
             setPeriod(Period.of(g[i], anchor))
         })
         if (period.granularity != Granularity.ALL) {
-            content.addView(hbox().apply {
+            controls.addView(hbox().apply {
                 setPadding(0, dp(10), 0, dp(4))
                 addView(stepper("‹", "Earlier") { setPeriod(period.shift(-1)) })
                 addView(label(period.label, 17f, bold = true).apply { gravity = Gravity.CENTER }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -121,7 +130,7 @@ class MainActivity : BaseActivity() {
             })
         } else {
             val first = entries.minOf { it.txn.date }; val last = entries.maxOf { it.txn.date }
-            content.addView(label("All saved transactions · ${YearMonth.from(first).format(mfmt)} to ${YearMonth.from(last).format(mfmt)}", 14f, Palette.muted).apply {
+            controls.addView(label("All saved transactions · ${YearMonth.from(first).format(mfmt)} to ${YearMonth.from(last).format(mfmt)}", 14f, Palette.muted).apply {
                 gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(4))
             })
         }
@@ -148,14 +157,14 @@ class MainActivity : BaseActivity() {
             })
         }
 
-        val unsorted = rows.count { it.source == CategorySource.FALLBACK && period.contains(it.txn.date) && (it.category == Category.OTHER || it.category == Category.TRANSFERS || it.category == Category.INCOME) }
+        val unsorted = rows.count { needsCategory(it.category, it.source) && period.contains(it.txn.date) }
         if (unsorted > 0) content.addView(card().apply {
             background = rounded(Palette.butterSoft, 16f)
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(vbox().apply {
-                addView(label("$unsorted payments need a category", 15f, bold = true))
-                addView(label("Tap to sort them. Your answers are remembered.", 13f, Palette.muted))
+                addView(label(if (unsorted == 1) "1 payment in ${period.label} needs a category" else "$unsorted payments in ${period.label} need a category", 15f, bold = true))
+                addView(label(if (SmartSorting.phase == SmartSorting.Phase.SORTING) "Smart sorting is working on them now." else "Tap to sort them. Your answers are remembered.", 13f, Palette.muted))
             }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(label("›", 22f, Palette.inkAmber, bold = true))
             setOnClickListener { openActivity(period, unsortedOnly = true) }

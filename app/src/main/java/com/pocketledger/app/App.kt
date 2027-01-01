@@ -18,9 +18,14 @@ class App : Application() {
         PDFBoxResourceLoader.init(applicationContext)
         db = LedgerDb(this)
         prefs = Prefs(this)
-        if (prefs.dataVersion < 2) {
-            // Release 1 improved the rules (shop payments by UPI are spend, cleaner payee keys): refresh saved rows once.
-            Thread { runCatching { db.recategorizeAutomatic() }; prefs.dataVersion = 2 }.start()
+        if (prefs.dataVersion < 3) {
+            // Rule updates (0.2.0: UPI shop payments; 0.2.1: bonus, school fees, insurance, local shops): refresh rows the person didn't set.
+            Thread { runCatching { db.recategorizeAutomatic() }; prefs.dataVersion = 3 }.start()
+        }
+        if (prefs.downloadId >= 0) {
+            // 0.2.0 used Android's download service, which some phones refuse. Clear anything it left behind.
+            ModelStore.cancelLegacyDownload(this, prefs.downloadId)
+            prefs.downloadId = -1
         }
     }
 }

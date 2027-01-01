@@ -42,6 +42,14 @@ enum class Category(val label: String, val creditOnly: Boolean = false) {
 
 enum class CategorySource { MANUAL, LEARNED, RULE, AI, FALLBACK }
 
+/**
+ * A row "needs a category" when no rule placed it and it sits in a catch-all: Other, or Other income.
+ * Payments to people that fell back to Transfers are already in the right bucket, so they don't count.
+ * Used for every unsorted count the app shows, so the import summary, Home and Activity agree.
+ */
+fun needsCategory(category: Category, source: CategorySource): Boolean =
+    source == CategorySource.FALLBACK && (category == Category.OTHER || category == Category.INCOME)
+
 data class Categorized(val category: Category, val source: CategorySource)
 
 /** Reduces a bank narration to a stable merchant key, e.g. "ME DC SI 4111XXXX1111 GOOGLEWORKSP" -> "googleworksp". */
@@ -83,7 +91,7 @@ class Categorizer(private val learned: Map<String, Category> = emptyMap()) {
 
     // Order matters: specific merchants before generic words.
     private val rules = listOf(
-        Rule(Category.SALARY, listOf("salary", "sal cr", "payroll", "salaries")),
+        Rule(Category.SALARY, listOf("salary", "sal cr", "payroll", "salaries", "bonus", "incentive", "variable pay", "joining bonus")),
         Rule(Category.INTEREST, listOf("int.pd", "int pd", "interest", "int.coll", "sb int")),
         Rule(Category.REFUND, listOf("refund", "reversal", "cashback", "rev ", "chargeback", "cradj")),
         Rule(Category.FEES, listOf("markup", "charges", "chrg", "gst", "service tax", "annual fee", "sms alert", "penalty", "dcc", "min bal", "cheque book", "chq book", "fee ")),
@@ -91,17 +99,17 @@ class Categorizer(private val learned: Map<String, Category> = emptyMap()) {
         Rule(Category.RENT, listOf("rent", "nobroker", "housing.com", "nestaway")),
         Rule(Category.SUBSCRIPTIONS, listOf("netflix", "spotify", "prime video", "primevideo", "hotstar", "jiocinema", "youtube", "googleworksp", "google workspace", "gsuite", "google one", "google play", "apple.com", "itunes", "icloud", "claude", "anthropic", "openai", "chatgpt", "microsoft", "adobe", "notion", "eraser", "github", "zoom", "canva", "linkedin", "figma", "slack", "dropbox", "subscription", "sonyliv", "zee5", "audible", "kindle")),
         Rule(Category.FOOD, listOf("swiggy", "zomato", "restaurant", "cafe", "coffee", "starbucks", "domino", "pizza", "mcdonald", "kfc", "burger", "eatclub", "oven", "bakery", "food", "kitchen", "biryani", "dhaba", "chai", "haldiram", "subway", "barbeque", "bar ", "pub ", "brew", "dining", "eatery")),
-        Rule(Category.GROCERIES, listOf("bigbasket", "blinkit", "zepto", "instamart", "dmart", "grofers", "jiomart", "more retail", "reliance fresh", "smart bazaar", "natures basket", "supermarket", "grocery", "kirana", "ratnadeep", "spar ", "star bazaar", "milkbasket", "country delight")),
+        Rule(Category.GROCERIES, listOf("bigbasket", "blinkit", "zepto", "instamart", "dmart", "grofers", "jiomart", "more retail", "reliance fresh", "smart bazaar", "natures basket", "supermarket", "grocery", "kirana", "ratnadeep", "spar ", "star bazaar", "milkbasket", "country delight", "provision", "milk", "dairy", "vegetable", "fruit", "nandini", "heritage foods", "amul", "general store", "departmental store", "super market", "hypermarket")),
         Rule(Category.TRANSPORT, listOf("uber", "ola ", "rapido", "namma yatri", "metro", "fastag", "petrol", "fuel", "hpcl", "bpcl", "indian oil", "iocl", "shell", "parking", "blusmart", "toll ")),
-        Rule(Category.TRAVEL, listOf("makemytrip", "goibibo", "cleartrip", "irctc", "indigo", "air india", "airindia", "vistara", "akasa", "spicejet", "oyo", "airbnb", "booking.com", "agoda", "yatra", "ixigo", "redbus", "hotel", "airline", "airport", "travel", "resort", "expedia", "trip ")),
+        Rule(Category.TRAVEL, listOf("makemytrip", "goibibo", "cleartrip", "irctc", "indigo", "air india", "airindia", "vistara", "akasa", "spicejet", "oyo", "airbnb", "booking.com", "agoda", "yatra", "ixigo", "redbus", "hotel", "airline", "airport", "travel", "resort", "expedia", "trip ", "holiday")),
+        Rule(Category.INSURANCE, listOf("insurance", "lic ", "policy", "hdfc life", "icici pru", "star health", "acko", "go digit", "digit insurance", "max life", "tata aia", "bajaj allianz", "premium")),
         Rule(Category.BILLS, listOf("electricity", "bescom", "msedcl", "tata power", "adani electricity", "water ", "gas ", "airtel", "jio", "vodafone", "vi prepaid", "bsnl", "act fibernet", "broadband", "recharge", "dth", "tatasky", "tata play", "bill", "billdesk", "bbps", "lpg", "indane")),
         Rule(Category.HEALTH, listOf("pharmacy", "apollo", "medplus", "1mg", "netmeds", "pharmeasy", "hospital", "clinic", "diagnostic", "labs ", "practo", "cult", "gym", "fitness", "yoga", "dental", "medical", "chemist", "healthcare")),
         Rule(Category.ENTERTAINMENT, listOf("bookmyshow", "pvr", "inox", "cinema", "movie", "steam", "playstation", "district", "concert", "gaming")),
-        Rule(Category.EDUCATION, listOf("school", "college", "university", "udemy", "coursera", "tuition", "byju", "unacademy", "academy", "books")),
+        Rule(Category.EDUCATION, listOf("school", "preschool", "pre school", "playschool", "play school", "daycare", "day care", "creche", "montessori", "kindergarten", "term fee", "tuition fee", "college", "university", "udemy", "coursera", "tuition", "byju", "unacademy", "academy", "books")),
         Rule(Category.EMI, listOf("emi ", "loan", "bajaj fin", "home loan", "personal loan", "lending", "credit card payment", "cc payment", "cred club")),
         Rule(Category.INVESTMENTS, listOf("zerodha", "groww", "upstox", "mutual fund", "sip ", "indian clearing", "iccl", "kuvera", "nps ", "ppf ", "fixed deposit", "recurring deposit", "smallcase", "coin by", "angel one", "mf utility", "bse star", "nse clearing")),
-        Rule(Category.INSURANCE, listOf("insurance", "lic ", "policy", "hdfc life", "icici pru", "star health", "acko", "go digit", "digit insurance", "max life", "tata aia", "bajaj allianz", "premium")),
-        Rule(Category.SHOPPING, listOf("amazon", "flipkart", "myntra", "ajio", "nykaa", "meesho", "tatacliq", "croma", "reliance digital", "decathlon", "ikea", "lifestyle", "shoppers stop", "westside", "h&m", "zara", "uniqlo", "pepperfry", "urban company", "mall ", "store ", "mart ", "retail", "fashion", "electronics")),
+        Rule(Category.SHOPPING, listOf("amazon", "flipkart", "myntra", "ajio", "nykaa", "meesho", "tatacliq", "croma", "reliance digital", "decathlon", "ikea", "lifestyle", "shoppers stop", "westside", "h&m", "zara", "uniqlo", "pepperfry", "urban company", "mall ", "store ", "mart ", "retail", "fashion", "electronics", "jewel", "tanishq", "caratlane")),
     )
 
     private val transferWords = listOf("neft", "imps", "rtgs", "upi", "transfer", "trf", "self", "ft ", "fund trf", "mmt", "ib funds")

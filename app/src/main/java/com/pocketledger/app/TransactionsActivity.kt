@@ -24,6 +24,7 @@ import com.pocketledger.core.Money
 import com.pocketledger.core.PayeeParser
 import com.pocketledger.core.Period
 import com.pocketledger.core.TxnType
+import com.pocketledger.core.needsCategory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,7 +98,6 @@ class TransactionsActivity : BaseActivity() {
         root.addView(list, lp(h = 0, weight = 1f))
         root.addView(bottomNav(Tab.ACTIVITY))
         setContentView(root)
-        reload()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -105,7 +105,8 @@ class TransactionsActivity : BaseActivity() {
         if (intent.hasExtra(EXTRA_GRAN)) { readExtras(intent); renderFilters(); apply() }
     }
 
-    override fun onResume() { super.onResume(); if (all.isNotEmpty()) reload() }
+    // Always reload: this screen is brought back (not recreated) after statements are added elsewhere.
+    override fun onResume() { super.onResume(); reload() }
 
     private fun readExtras(i: Intent) {
         if (!i.hasExtra(EXTRA_GRAN)) { period = app.period ?: Period.ALL; return }
@@ -207,7 +208,7 @@ class TransactionsActivity : BaseActivity() {
                 (direction == null || s.txn.direction == direction) &&
                 (type == null || typeOf(s) == type) &&
                 (ignoreCategory || category == null || s.category == category) &&
-                (!unsortedOnly || (s.source == CategorySource.FALLBACK && s.category in setOf(Category.OTHER, Category.TRANSFERS, Category.INCOME))) &&
+                (!unsortedOnly || needsCategory(s.category, s.source)) &&
                 (q.isEmpty() || s.txn.description.lowercase().contains(q) || s.category.label.lowercase().contains(q) ||
                     (qDigits.length >= 2 && (s.txn.amountMinor / 100).toString().contains(qDigits)))
         }
