@@ -19,6 +19,7 @@ import com.pocketledger.core.Granularity
 import com.pocketledger.core.LedgerEntry
 import com.pocketledger.core.Period
 import com.pocketledger.core.PeriodView
+import com.pocketledger.core.RecurringDetector
 import com.pocketledger.core.TxnType
 import com.pocketledger.core.needsCategory
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +82,11 @@ class MainActivity : BaseActivity() {
 
     override fun reload() {
         scope.launch {
-            rows = withContext(Dispatchers.IO) { app.db.all() }
+            checkScope()
+            val scopeNow = app.viewScope
+            val everything = withContext(Dispatchers.IO) { app.db.all() }
+            rows = everything.filter { scopeNow.matches(it) }
+            if (rows.isEmpty() && everything.isNotEmpty()) { app.viewScope = ViewScope(); app.period = null; rows = everything }
             entries = rows.map { it.entry() }
             render()
         }
@@ -104,6 +109,10 @@ class MainActivity : BaseActivity() {
         header.addView(topBar("Pocket Ledger", "+" to { pickPdf() }))
         val controls = vbox().apply { setPadding(dp(16), 0, dp(16), 0) }
         header.addView(controls)
+        scopeChipText()?.let { t ->
+            controls.addView(chip("$t ▾", !app.viewScope.isAll) { pickScope { reload() } }.apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END },
+                lp(ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
+        }
 
         val sample = app.db.statements().let { s -> s.isNotEmpty() && s.all { it.name == SAMPLE_NAME } }
         if (sample) content.addView(card().apply {
@@ -198,11 +207,51 @@ class MainActivity : BaseActivity() {
         }, lp().apply { topMargin = dp(10) })
 
         renderTrend(v, period)
+        renderRecurring()
 
-        val statements = app.db.statements().size
+        val statements = rows.map { it.statementId }.distinct().size
         content.addView(label("${entries.size} transactions from $statements statement${if (statements == 1) "" else "s"}. Everything stays on this phone.", 13f, Palette.muted).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
         })
+    }
+
+    private var showAllRecurring = false
+
+    /** Payments that go out about once a month, from everything in view (not just this period). */
+    private fun renderRecurring() {
+        val rec = RecurringDetector.find(entries)
+        if (rec.isEmpty()) return
+        val dayFmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)
+        content.addView(card().apply {
+            addView(hbox().apply {
+                addView(label("Recurring payments", 16f, bold = true), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(label("${fmtMoney(rec.sumOf { it.typicalMinor })} a month", 14f, Palette.muted))
+            })
+            addView(label("Paid about once a month, for about the same amount", 13f, Palette.muted))
+            val shown = if (showAllRecurring) rec else rec.take(5)
+            shown.forEach { r ->
+                addView(hbox().apply {
+                    setPadding(0, dp(10), 0, dp(2))
+                    addView(avatar(r.payee, Palette.forCategory(r.category), 34))
+                    addView(vbox().apply {
+                        setPadding(dp(10), 0, dp(8), 0)
+                        addView(label(r.payee, 15f, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                        addView(label("${r.category.label} · next around ${r.nextDate.format(dayFmt)}", 13f, Palette.muted))
+                    }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(label(fmtMoney(r.typicalMinor), 15f, bold = true))
+                    setOnClickListener {
+                        startActivity(Intent(this@MainActivity, TransactionsActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                            .putExtra(TransactionsActivity.EXTRA_GRAN, Granularity.ALL.name)
+                            .putExtra(TransactionsActivity.EXTRA_QUERY, r.payee))
+                    }
+                })
+            }
+            if (rec.size > 5) addView(label(if (showAllRecurring) "Show fewer" else "${rec.size - 5} more ›", 14f, Palette.periwinkleDeep, bold = true).apply {
+                setPadding(0, dp(12), 0, dp(2))
+                setOnClickListener { showAllRecurring = !showAllRecurring; render() }
+            })
+        }, lp().apply { topMargin = dp(10) })
     }
 
     private fun renderTrend(v: PeriodView, period: Period) {

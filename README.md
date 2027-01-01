@@ -5,6 +5,15 @@ money in and out by category, month by month. Statement reading and categories w
 an optional on-device Qwen model handles merchants and layouts the rules don't know.
 Nothing is uploaded anywhere.
 
+## What's new in 0.3.0 (release 2)
+
+- Statements are saved under a bank account. The app suggests the bank and the account's last four digits from the statement, and you can pick an existing account or rename it. Accounts you had before are kept under "My account", which you can rename in You.
+- A chip at the top of Home and Activity shows all accounts, one account, or one statement.
+- You lists accounts with their statements: rename an account, move a statement to another account, or delete either.
+- Fixing a category opens a sheet from the bottom. "Always use it for this payee" is on by default, and every change shows Undo for a few seconds, which also takes back the rule.
+- Home has a recurring payments card: payments that go out about once a month for about the same amount, with the usual amount and when the next one is likely.
+- Activity shows "No statements yet" with Add and sample buttons when nothing is saved; the category filter lists only categories that have payments; the row label no longer repeats (for example "Interest · Interest"); filter chips wrap onto a second line.
+
 ## What's new in 0.2.1
 
 - Activity and You refresh every time you open them, so new statements show up straight away.

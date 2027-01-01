@@ -76,7 +76,20 @@ abstract class BaseActivity : Activity() {
                 var wrong = false
                 while (true) {
                     try {
-                        results += withContext(Dispatchers.IO) { StatementImporter(this@BaseActivity).import(uri, password, name) { busy.update(it) } }
+                        val importer = StatementImporter(this@BaseActivity)
+                        val parsed = withContext(Dispatchers.IO) { importer.read(uri, password, name) { busy.update(it) } }
+                        if (parsed.result.transactions.isEmpty()) {
+                            results += withContext(Dispatchers.IO) { importer.save(parsed, -1) { busy.update(it) } }
+                            break
+                        }
+                        val accountId: Long? = if (name == SAMPLE_NAME) withContext(Dispatchers.IO) {
+                            app.db.accounts().firstOrNull { it.name == SAMPLE_ACCOUNT }?.id ?: app.db.addAccount(SAMPLE_ACCOUNT, null, null)
+                        } else {
+                            busy.dismiss()
+                            chooseAccount(parsed).also { busy.show() }
+                        }
+                        if (accountId == null) { problems += "${parsed.fileName} wasn't saved."; break }
+                        results += withContext(Dispatchers.IO) { importer.save(parsed, accountId) { busy.update(it) } }
                         break
                     } catch (e: PasswordNeededException) {
                         busy.dismiss()
@@ -91,6 +104,8 @@ abstract class BaseActivity : Activity() {
                 }
             }
             busy.dismiss()
+            // Show everything again, so the statement just added is in view.
+            if (results.any { it.added > 0 } && !app.viewScope.isAll) { app.viewScope = ViewScope(); app.period = null }
             reload()
             showResult(results, problems)
         }
@@ -141,6 +156,7 @@ abstract class BaseActivity : Activity() {
     companion object {
         const val REQ_PDF = 41
         const val SAMPLE_NAME = "Sample statement (made-up)"
+        const val SAMPLE_ACCOUNT = "Sample account"
     }
 }
 

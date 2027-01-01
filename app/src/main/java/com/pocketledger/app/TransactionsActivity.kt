@@ -44,6 +44,7 @@ class TransactionsActivity : BaseActivity() {
     }
 
     private var all: List<StoredTxn> = emptyList()
+    private var hasAny = true
     private var items: List<Item> = emptyList()
 
     private var period: Period = Period.ALL
@@ -54,9 +55,16 @@ class TransactionsActivity : BaseActivity() {
     private var group = Group.DAY
     private var query = ""
     private var searching = false
+    private var pendingQuery: String? = null
 
     private lateinit var filters: LinearLayout
     private lateinit var summary: TextView
+    private lateinit var emptyState: LinearLayout
+    private lateinit var listView: ListView
+    private lateinit var undoBar: LinearLayout
+    private lateinit var undoText: TextView
+    private var undoAction: (() -> Unit)? = null
+    private val hideUndo = Runnable { undoBar.visibility = View.GONE; undoAction = null }
     private lateinit var search: EditText
     private val adapter = Adapter()
     private val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.ENGLISH)
@@ -81,10 +89,19 @@ class TransactionsActivity : BaseActivity() {
             })
         }
         root.addView(search, lp().apply { leftMargin = dp(16); rightMargin = dp(16); bottomMargin = dp(6) })
+        pendingQuery?.let { searching = true; search.visibility = View.VISIBLE; search.setText(it); pendingQuery = null }
         filters = vbox().apply { setPadding(dp(16), 0, dp(16), dp(4)) }
         root.addView(filters)
         summary = label("", 13.5f, Palette.muted).apply { setPadding(dp(20), dp(2), dp(20), dp(2)) }
         root.addView(summary)
+        emptyState = vbox(24).apply {
+            visibility = View.GONE
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(label("No statements yet", 18f, bold = true).apply { gravity = Gravity.CENTER })
+            addView(label("Add a bank statement PDF and every payment shows up here, grouped by day.", 14f, Palette.muted).apply { gravity = Gravity.CENTER }, lp().apply { topMargin = dp(6) })
+            addView(primaryButton("Add a bank statement") { pickPdf() }, lp().apply { topMargin = dp(16) })
+            addView(button("Try with a made-up sample first") { importSample() }, lp().apply { topMargin = dp(8) })
+        }
         val list = ListView(this).apply {
             adapter = this@TransactionsActivity.adapter
             divider = null
@@ -95,7 +112,22 @@ class TransactionsActivity : BaseActivity() {
                 override fun onScroll(v: AbsListView?, a: Int, b: Int, c: Int) = Unit
             })
         }
+        listView = list
+        root.addView(emptyState)
         root.addView(list, lp(h = 0, weight = 1f))
+        undoText = label("", 14f, android.graphics.Color.WHITE)
+        undoBar = hbox().apply {
+            visibility = View.GONE
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Palette.text, 14f)
+            setPadding(dp(16), dp(6), dp(8), dp(6))
+            addView(undoText, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(label("Undo", 15f, Palette.periwinkle, bold = true).apply {
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setOnClickListener { undoAction?.invoke(); removeCallbacks(hideUndo); hideUndo.run() }
+            })
+        }
+        root.addView(undoBar, lp().apply { leftMargin = dp(12); rightMargin = dp(12); bottomMargin = dp(6) })
         root.addView(bottomNav(Tab.ACTIVITY))
         setContentView(root)
     }
@@ -117,12 +149,21 @@ class TransactionsActivity : BaseActivity() {
         type = i.getStringExtra(EXTRA_TYPE)?.let { runCatching { TxnType.valueOf(it) }.getOrNull() }
         category = i.getStringExtra(EXTRA_CATEGORY)?.let { runCatching { Category.valueOf(it) }.getOrNull() }
         unsortedOnly = i.getBooleanExtra(EXTRA_UNSORTED, false)
-        i.removeExtra(EXTRA_GRAN)
+        val q = i.getStringExtra(EXTRA_QUERY)
+        if (q != null && ::search.isInitialized) { searching = true; search.visibility = View.VISIBLE; search.setText(q) }
+        else if (q != null) pendingQuery = q
+        else if (::search.isInitialized && searching) toggleSearch()
+        i.removeExtra(EXTRA_GRAN); i.removeExtra(EXTRA_QUERY)
     }
 
     override fun reload() {
         scope.launch {
-            all = withContext(Dispatchers.IO) { app.db.all() }.sortedWith(compareByDescending<StoredTxn> { it.txn.date }.thenByDescending { it.id })
+            checkScope()
+            val everything = withContext(Dispatchers.IO) { app.db.all() }
+            hasAny = everything.isNotEmpty()
+            if (everything.none { app.viewScope.matches(it) }) app.viewScope = ViewScope()
+            val sc = app.viewScope
+            all = everything.filter { sc.matches(it) }.sortedWith(compareByDescending<StoredTxn> { it.txn.date }.thenByDescending { it.id })
             renderFilters(); apply()
         }
     }
@@ -139,6 +180,7 @@ class TransactionsActivity : BaseActivity() {
             hideKeyboard(); renderFilters(); apply()
         })
         val chips = ArrayList<View>()
+        scopeChipText()?.let { t -> chips += chip("$t ▾", !app.viewScope.isAll) { pickScope { reload() } }.apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END } }
         chips += chip(if (period.granularity == Granularity.ALL) "All time ▾" else period.label + " ▾", period.granularity != Granularity.ALL) { pickPeriod() }
         chips += chip(type?.let { "${it.label} ×" } ?: "Type ▾", type != null) { if (type != null) { type = null; renderFilters(); apply() } else pickType() }
         chips += chip(category?.let { "${it.label} ×" } ?: "Category ▾", category != null) { if (category != null) { category = null; renderFilters(); apply() } else pickCategory() }
@@ -173,10 +215,11 @@ class TransactionsActivity : BaseActivity() {
 
     private fun pickCategory() {
         // Categories actually used under the current filters come first.
-        val used = filtered(ignoreCategory = true).groupingBy { it.category }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-        val rest = Category.entries.filter { it !in used && (direction == null || it.allowedFor(direction!!)) }
-        val opts = used + rest
-        choose("Category", opts.map { c -> c.label + (if (c in used) "" else "  (none yet)") }) { i ->
+        // Only categories that have payments under the current filters, most used first.
+        val counts = filtered(ignoreCategory = true).groupingBy { it.category }.eachCount().entries.sortedByDescending { it.value }
+        if (counts.isEmpty()) { android.widget.Toast.makeText(this, "No payments match these filters yet.", android.widget.Toast.LENGTH_SHORT).show(); return }
+        val opts = counts.map { it.key }
+        choose("Category", counts.map { (c, n) -> "${c.label}  ·  $n" }) { i ->
             category = opts[i]; renderFilters(); apply()
         }
     }
@@ -236,7 +279,10 @@ class TransactionsActivity : BaseActivity() {
         val active = period.granularity != Granularity.ALL || direction != null || type != null || category != null || unsortedOnly || query.isNotEmpty()
         val o = list.filter { it.txn.direction == Direction.DEBIT }.sumOf { it.txn.amountMinor }
         val i = list.filter { it.txn.direction == Direction.CREDIT }.sumOf { it.txn.amountMinor }
-        summary.text = if (list.isEmpty()) "Nothing matches these filters." else if (active)
+        emptyState.visibility = if (!hasAny) View.VISIBLE else View.GONE
+        listView.visibility = if (!hasAny) View.GONE else View.VISIBLE
+        filters.visibility = if (!hasAny) View.GONE else View.VISIBLE
+        summary.text = if (!hasAny) "" else if (list.isEmpty()) "Nothing matches these filters. Tap a filter's × to remove it." else if (active)
             "${list.size} payment${if (list.size == 1) "" else "s"}" + (if (o > 0) " · ${fmtMoney(o)} out" else "") + (if (i > 0) " · ${fmtMoney(i)} in" else "")
         else ""
         summary.visibility = if (summary.text.isEmpty()) View.GONE else View.VISIBLE
@@ -245,52 +291,92 @@ class TransactionsActivity : BaseActivity() {
 
     // ------------------------------------------------------------ fixing a category
 
+    /** A sheet from the bottom: pick a category; "Always" teaches a rule for this payee. Every change can be undone. */
     private fun editCategory(r: Item.Row) {
         hideKeyboard()
         val s = r.s
-        val options = Category.entries.filter { it.allowedFor(s.txn.direction) }
         val full = Money.format(s.txn.amountMinor)
-        AlertDialog.Builder(this)
-            .setTitle("${r.payee} · $full")
-            .setSingleChoiceItems(options.map { it.label }.toTypedArray(), options.indexOf(s.category)) { dlg, which ->
-                dlg.dismiss()
-                val picked = options[which]
-                if (picked != s.category) confirmLearn(r, picked)
-            }
-            .setNeutralButton("Bank details") { _, _ ->
-                AlertDialog.Builder(this).setTitle("From your statement")
-                    .setMessage("${s.txn.date.format(dayFmt)}\n$full\n\n${s.txn.description}")
-                    .setPositiveButton("OK", null).show()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun confirmLearn(r: Item.Row, picked: Category) {
-        val s = r.s
         scope.launch {
             val similar = withContext(Dispatchers.IO) { app.db.similarCount(s.merchant, s.id) }
-            if (similar == 0) { save(s, picked, learn = true, similar = 0, payee = r.payee); return@launch }
-            AlertDialog.Builder(this@TransactionsActivity)
-                .setTitle("Always use ${picked.label} for ${r.payee}?")
-                .setMessage("$similar other payment${if (similar == 1) "" else "s"} to ${r.payee} will change too, and future statements will follow.")
-                .setPositiveButton("Always") { _, _ -> save(s, picked, true, similar, r.payee) }
-                .setNegativeButton("Just this one") { _, _ -> save(s, picked, false, 0, r.payee) }
-                .show()
+            val dlg = android.app.Dialog(this@TransactionsActivity)
+            val always = android.widget.CheckBox(this@TransactionsActivity).apply {
+                text = if (similar > 0) "Always use it for ${r.payee} (changes $similar other payment${if (similar == 1) "" else "s"} too)" else "Always use it for ${r.payee}"
+                isChecked = true
+                textSize = 14f
+            }
+            val options = Category.entries.filter { it.allowedFor(s.txn.direction) && it != Category.OTHER || it == s.category }
+            val grid = chipRow(options.map { c ->
+                chip(c.label, c == s.category) {
+                    dlg.dismiss()
+                    if (c != s.category) applyCategory(r, c, always.isChecked)
+                }
+            })
+            val sheet = vbox().apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(android.graphics.Color.WHITE)
+                    val rad = dpf(22f); cornerRadii = floatArrayOf(rad, rad, rad, rad, 0f, 0f, 0f, 0f)
+                }
+                setPadding(dp(20), dp(12), dp(20), dp(24))
+                addView(View(this@TransactionsActivity).apply { background = rounded(Palette.line, 3f) }, lp(dp(40), dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(14) })
+                addView(label(r.payee, 18f, bold = true))
+                addView(label("${s.txn.date.format(dayFmt)} · ${if (s.txn.direction == Direction.CREDIT) "+" else ""}$full · now ${s.category.label}", 13.5f, Palette.muted), lp().apply { bottomMargin = dp(12) })
+                addView(grid)
+                addView(always, lp().apply { topMargin = dp(14) })
+                addView(label("See the bank's description", 14f, Palette.periwinkleDeep, bold = true).apply {
+                    setPadding(0, dp(12), 0, 0)
+                    setOnClickListener {
+                        AlertDialog.Builder(this@TransactionsActivity).setTitle("From your statement")
+                            .setMessage("${s.txn.date.format(dayFmt)}\n$full\n\n${s.txn.description}")
+                            .setPositiveButton("OK", null).show()
+                    }
+                })
+            }
+            dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+            dlg.setContentView(android.widget.ScrollView(this@TransactionsActivity).apply { addView(sheet) })
+            dlg.window?.apply {
+                setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                setGravity(Gravity.BOTTOM)
+            }
+            dlg.show()
         }
     }
 
-    private fun save(s: StoredTxn, picked: Category, learn: Boolean, similar: Int, payee: String) {
+    private fun applyCategory(r: Item.Row, picked: Category, learn: Boolean) {
+        val s = r.s
         scope.launch {
-            withContext(Dispatchers.IO) {
-                if (learn) app.db.learn(s.merchant, picked)
-                app.db.setCategory(s.id, picked, CategorySource.MANUAL)
+            val changed = withContext(Dispatchers.IO) {
+                val db = app.db
+                val before = ArrayList<CategorySnapshot>()
+                before += CategorySnapshot(s.id, s.category, s.source)
+                val oldRule = db.rules()[s.merchant]
+                if (learn) {
+                    before += db.snapshotForLearn(s.merchant, picked).filter { it.id != s.id }
+                    db.learn(s.merchant, picked)
+                }
+                db.setCategory(s.id, picked, CategorySource.MANUAL)
+                Triple(before, oldRule, learn)
             }
-            android.widget.Toast.makeText(this@TransactionsActivity,
-                if (learn && similar > 0) "${picked.label}. $similar other $payee payment${if (similar == 1) "" else "s"} updated." else picked.label,
-                android.widget.Toast.LENGTH_SHORT).show()
+            val others = changed.first.size - 1
             reload()
+            showUndo(if (learn && others > 0) "${r.payee}: ${picked.label}, and $others more" else "${r.payee}: ${picked.label}") {
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        app.db.restore(changed.first)
+                        if (changed.third) { if (changed.second != null) app.db.setRule(s.merchant, changed.second!!) else app.db.deleteRule(s.merchant) }
+                    }
+                    reload()
+                }
+            }
         }
+    }
+
+    private fun showUndo(text: String, action: () -> Unit) {
+        undoBar.removeCallbacks(hideUndo)
+        undoText.text = text
+        undoAction = action
+        undoBar.visibility = View.VISIBLE
+        undoBar.postDelayed(hideUndo, 7000)
     }
 
     // ------------------------------------------------------------ adapter
@@ -330,7 +416,8 @@ class TransactionsActivity : BaseActivity() {
                 val texts = v.getChildAt(1) as LinearLayout
                 (texts.getChildAt(0) as TextView).text = it.payee
                 val src = when (s.source) { CategorySource.AI -> " · smart sorting"; CategorySource.LEARNED -> " · your rule"; CategorySource.MANUAL -> " · set by you"; else -> "" }
-                (texts.getChildAt(1) as TextView).text = "${it.method} · ${s.category.label}$src"
+                val method = it.method.takeUnless { m -> m.isBlank() || s.category.label.lowercase().startsWith(m.lowercase()) || m.equals(it.payee, true) }
+                (texts.getChildAt(1) as TextView).text = listOfNotNull(method, s.category.label).joinToString(" · ") + src
                 val amt = v.getChildAt(2) as TextView
                 val credit = s.txn.direction == Direction.CREDIT
                 amt.text = (if (credit) "+" else "") + fmtMoney(s.txn.amountMinor)
@@ -347,5 +434,6 @@ class TransactionsActivity : BaseActivity() {
         const val EXTRA_TYPE = "type"
         const val EXTRA_CATEGORY = "category"
         const val EXTRA_UNSORTED = "unsorted"
+        const val EXTRA_QUERY = "query"
     }
 }

@@ -3,6 +3,8 @@ package com.pocketledger.app
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.pocketledger.core.AccountDetector
+import com.pocketledger.core.AccountGuess
 import com.pocketledger.core.Categorizer
 import com.pocketledger.core.Category
 import com.pocketledger.core.CategorySource
@@ -38,7 +40,17 @@ class StatementImporter(private val context: Context) {
     private val db get() = context.app.db
     private val prefs get() = context.app.prefs
 
-    suspend fun import(uri: Uri, password: String?, nameOverride: String? = null, progress: (String) -> Unit): Outcome {
+    /** A statement read from its PDF but not saved yet, so the person can pick the account first. */
+    data class Parsed(
+        val fileName: String,
+        val result: ParseResult,
+        val usedOcr: Boolean,
+        val usedAiForLayout: Boolean,
+        val notes: List<String>,
+        val guess: AccountGuess,
+    )
+
+    suspend fun read(uri: Uri, password: String?, nameOverride: String? = null, progress: (String) -> Unit): Parsed {
         val name = nameOverride ?: displayName(uri)
         val notes = ArrayList<String>()
         val extracted = PdfTextExtractor(context).extract(uri, password, progress)
@@ -56,16 +68,23 @@ class StatementImporter(private val context: Context) {
             }
         }
         notes.addAll(result.warnings)
-        val txns = result.transactions
-        if (txns.isEmpty()) return Outcome(name, 0, 0, 0, result, extracted.usedOcr, usedAi, 0, notes)
+        val firstPage = extracted.words.filter { it.page == (extracted.words.minOfOrNull { w -> w.page } ?: 0) }
+        val guess = runCatching { AccountDetector.detect(Layout.lines(firstPage).map { it.text }) }.getOrDefault(AccountGuess(null, null, null))
+        return Parsed(name, result, extracted.usedOcr, usedAi, notes, guess)
+    }
 
+    suspend fun save(p: Parsed, accountId: Long, progress: (String) -> Unit): Outcome {
+        val txns = p.result.transactions
+        val notes = ArrayList(p.notes)
+        if (txns.isEmpty()) return Outcome(p.fileName, 0, 0, 0, p.result, p.usedOcr, p.usedAiForLayout, 0, notes)
         progress("Sorting into categories")
         val categorizer = Categorizer(db.rules())
         val labelled = txns.map { t ->
             val c = categorizer.byRules(t) ?: categorizer.fallback(t)
             t to (c.category to c.source)
         }
-        val statementId = db.addStatement(name, result.fromDate, result.toDate)
+        db.enrichAccount(accountId, p.guess.bank, p.guess.last4)
+        val statementId = db.addStatement(p.fileName, p.result.fromDate, p.result.toDate, accountId)
         val ids = db.insertTxns(statementId, labelled)
         db.setStatementCount(statementId, ids.size)
 
@@ -75,7 +94,7 @@ class StatementImporter(private val context: Context) {
                 .getOrElse { notes.add("Smart sorting couldn't run this time: ${it.message}"); 0 }
         }
         val unsorted = db.byIds(ids).count { needsCategory(it.category, it.source) }
-        return Outcome(name, txns.size, ids.size, txns.size - ids.size, result, extracted.usedOcr, usedAi, aiCount, notes, unsorted)
+        return Outcome(p.fileName, txns.size, ids.size, txns.size - ids.size, p.result, p.usedOcr, p.usedAiForLayout, aiCount, notes, unsorted)
     }
 
     /** Asks Qwen to label rows that no rule matched, a few at a time. Returns how many it labelled. */

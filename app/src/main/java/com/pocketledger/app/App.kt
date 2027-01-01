@@ -12,6 +12,9 @@ class App : Application() {
     /** The period picked on Home, shared with Activity while the app is open. */
     var period: com.pocketledger.core.Period? = null
 
+    /** Which money Home and Activity show: all accounts, one account, or one statement. */
+    var viewScope = ViewScope()
+
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
@@ -31,3 +34,8 @@ class App : Application() {
 }
 
 val android.content.Context.app: App get() = applicationContext as App
+
+data class ViewScope(val accountId: Long? = null, val statementId: Long? = null) {
+    val isAll: Boolean get() = accountId == null && statementId == null
+    fun matches(s: StoredTxn) = (statementId == null || s.statementId == statementId) && (accountId == null || s.accountId == accountId)
+}

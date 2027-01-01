@@ -74,17 +74,39 @@ class SettingsActivity : Activity() {
             }
         }, lp().apply { topMargin = dp(12) })
 
-        // ---- Statements
+        // ---- Accounts and statements
+        val accounts = app.db.accounts()
         val statements = app.db.statements()
-        val fmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
         content.addView(card().apply {
-            addView(label("Statements", 17f, bold = true))
-            if (statements.isEmpty()) addView(label("None yet.", 13f, Palette.muted))
-            statements.forEach { s ->
-                val range = if (s.from != null && s.to != null) "${s.from.format(fmt)} – ${s.to.format(fmt)}" else ""
-                addView(label("${s.name}\n$range · ${s.count} new transactions", 14f).apply {
+            addView(label("Accounts & statements", 17f, bold = true))
+            if (statements.isEmpty()) addView(label("None yet. Each statement you add is saved under a bank account, so you can look at one account or all of them together.", 13f, Palette.muted))
+            else addView(label("Tap an account to rename it, or a statement to move or delete it.", 13f, Palette.muted))
+            for (a in accounts) {
+                val mine = statements.filter { it.accountId == a.id }
+                addView(hbox().apply {
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(12), 0, dp(4))
+                    addView(avatar(a.name, Palette.periwinkle, 34))
+                    addView(vbox().apply {
+                        setPadding(dp(10), 0, 0, 0)
+                        addView(label(a.name, 15f, bold = true))
+                        val detail = listOfNotNull(a.bank?.takeIf { !a.name.contains(it) }, a.last4?.takeIf { !a.name.contains(it) }?.let { "••$it" }, "${mine.size} statement${if (mine.size == 1) "" else "s"}")
+                        addView(label(detail.joinToString(" · "), 13f, Palette.muted))
+                    }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    setOnClickListener { accountActions(a, mine.sumOf { it.count }) }
+                })
+                mine.forEach { st ->
+                    addView(label("${st.rangeLabel()}\n${st.count} transactions · ${st.name}", 13.5f).apply {
+                        setPadding(dp(44), dp(6), 0, dp(6))
+                        maxLines = 2
+                        setOnClickListener { statementActions(st, accounts) }
+                    })
+                }
+            }
+            statements.filter { st -> accounts.none { it.id == st.accountId } }.forEach { st ->
+                addView(label("${st.rangeLabel()}\n${st.count} transactions · ${st.name}", 13.5f).apply {
                     setPadding(0, dp(8), 0, dp(8))
-                    setOnClickListener { confirm("Delete ${s.name} and its ${s.count} transactions?") { app.db.deleteStatement(s.id); render() } }
+                    setOnClickListener { statementActions(st, accounts) }
                 })
             }
         }, lp().apply { topMargin = dp(12) })
@@ -93,7 +115,7 @@ class SettingsActivity : Activity() {
         content.addView(card().apply {
             addView(label("Privacy & data", 17f, bold = true))
             addView(label("Statements, transactions and rules are stored only in this app's private storage. Nothing is uploaded; the internet is used only to download the model.", 13f, Palette.muted))
-            addView(button("Delete all data") { confirm("Delete all statements, transactions and rules? This can't be undone.") { app.db.deleteAll(); app.period = null; render() } }.apply { setTextColor(Palette.inkRed) }, lp().apply { topMargin = dp(8) })
+            addView(button("Delete all data") { confirm("Delete all statements, transactions and rules? This can't be undone.") { app.db.deleteAll(); app.period = null; app.viewScope = ViewScope(); render() } }.apply { setTextColor(Palette.inkRed) }, lp().apply { topMargin = dp(8) })
         }, lp().apply { topMargin = dp(12); bottomMargin = dp(24) })
     }
 
@@ -190,6 +212,43 @@ class SettingsActivity : Activity() {
             .setPositiveButton("OK", null).show()
         else toast("Downloading in the background. You'll see progress here and in your notifications.")
         shownKey = ""
+    }
+
+    private fun accountActions(a: Account, txns: Int) {
+        AlertDialog.Builder(this).setTitle(a.name)
+            .setItems(arrayOf("Rename", "Delete this account and its $txns transactions")) { _, which ->
+                if (which == 0) {
+                    val field = EditText(this).apply { setText(a.name); setSingleLine(); selectAll() }
+                    AlertDialog.Builder(this).setTitle("Rename account")
+                        .setView(vbox(20).apply { addView(field) })
+                        .setPositiveButton("Save") { _, _ -> app.db.renameAccount(a.id, field.text.toString()); render() }
+                        .setNegativeButton("Cancel", null).show()
+                } else confirm("Delete ${a.name} with its statements and $txns transactions? This can't be undone.") {
+                    app.db.deleteAccount(a.id); render()
+                }
+            }.show()
+    }
+
+    private fun statementActions(st: StatementInfo, accounts: List<Account>) {
+        val others = accounts.filter { it.id != st.accountId }
+        val opts = others.map { "Move to ${it.name}" } + "Move to a new account" + "Delete this statement"
+        AlertDialog.Builder(this).setTitle(st.rangeLabel())
+            .setItems(opts.toTypedArray()) { _, which ->
+                when {
+                    which < others.size -> { app.db.moveStatement(st.id, others[which].id); app.db.dropEmptyAccounts(); render() }
+                    which == others.size -> {
+                        val field = EditText(this).apply { setText("Account ${accounts.size + 1}"); setSingleLine(); selectAll() }
+                        AlertDialog.Builder(this).setTitle("New account")
+                            .setView(vbox(20).apply { addView(field) })
+                            .setPositiveButton("Move") { _, _ ->
+                                val id = app.db.addAccount(field.text.toString(), null, null)
+                                app.db.moveStatement(st.id, id); app.db.dropEmptyAccounts(); render()
+                            }
+                            .setNegativeButton("Cancel", null).show()
+                    }
+                    else -> confirm("Delete the statement for ${st.rangeLabel()} and its ${st.count} transactions?") { app.db.deleteStatement(st.id); render() }
+                }
+            }.show()
     }
 
     private fun switch(text: String, checked: Boolean, onChange: (Boolean) -> Unit) = Switch(this).apply {
