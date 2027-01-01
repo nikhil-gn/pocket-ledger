@@ -1,4 +1,4 @@
-"""Builds a made-up, full-year (Jan to Dec 2026) bank statement PDF for testing Pocket Ledger.
+"""Builds a made-up (fictional "Kaveri Bank"), full-year (Jan to Dec 2026) bank statement PDF for testing Pocket Ledger.
 
 Persona (fictional): Karthik Iyer, 33, software engineer in Bengaluru, married to Meera,
 one child (Aarav, 4) in pre-school. Every name, account number and amount is invented.
@@ -141,32 +141,48 @@ def wrap(text, width):
 
 W, H = A4
 c = canvas.Canvas(OUT, pagesize=A4)
-c.setTitle("Pocket Ledger sample statement 2026 (made-up)")
+c.setTitle("Statement of account")
 cols = [("Date", 28, 68), ("Narration", 70, 250), ("Chq./Ref.No.", 252, 330), ("Value Dt", 332, 372),
         ("Withdrawal Amt.", 374, 442), ("Deposit Amt.", 444, 507), ("Closing Balance", 509, 572)]
 
 def page_header(p):
     c.setFont("Times-Roman", 8); c.drawCentredString(W / 2, H - 25, f"Page No .: {p}")
-    c.setFont("Helvetica-Bold", 14); c.drawString(40, H - 50, "DEMO BANK")
+    # Bank mark: a simple wave in a square (made-up bank, no real branding)
+    c.setFillColorRGB(0.05, 0.32, 0.45); c.rect(40, H - 62, 20, 20, fill=1, stroke=0)
+    c.setFillColorRGB(1, 1, 1); c.setStrokeColorRGB(1, 1, 1); c.setLineWidth(1.6)
+    pth = c.beginPath(); pth.moveTo(43, H - 52); pth.curveTo(47, H - 46, 51, H - 58, 57, H - 50); c.drawPath(pth, stroke=1, fill=0)
+    c.setFillColorRGB(0.05, 0.32, 0.45); c.setFont("Helvetica-Bold", 14); c.drawString(66, H - 57, "KAVERI BANK")
+    c.setFillColorRGB(0.35, 0.35, 0.35); c.setFont("Helvetica-Oblique", 7); c.drawString(66, H - 66, "Banking that flows with you")
+    c.setFillColorRGB(0, 0, 0); c.setStrokeColorRGB(0, 0, 0); c.setLineWidth(0.8)
+    c.rect(38, H - 150, 250, 68, fill=0, stroke=1)
     c.setFont("Times-Roman", 8)
-    for i, t in enumerate(["MR. KARTHIK IYER", "FLAT 402, SAMPLE RESIDENCY, HSR LAYOUT", "BENGALURU 560102"]):
-        c.drawString(40, H - 70 - 10 * i, t)
-    for i, t in enumerate(["Account No   : 00009876543210", "Account Type : SAVINGS MAX", "IFSC         : DEMO0000123", "Currency     : INR"]):
-        c.drawString(330, H - 70 - 10 * i, t)
-    c.drawString(40, H - 120, "From : 01/01/2026    To : 31/12/2026")
-    c.setFont("Times-Roman", 11); c.drawString(300, H - 120, "Statement of account")
+    for i, t in enumerate(["MR. KARTHIK IYER", "FLAT 402, SAMPLE RESIDENCY", "27TH MAIN, HSR LAYOUT SECTOR 2", "BENGALURU 560102", "KARNATAKA INDIA", "JOINT HOLDERS :"]):
+        c.drawString(44, H - 92 - 10 * i, t)
+    c.drawString(40, H - 160, "Nomination : Registered")
+    info = [("Account Branch", "HSR LAYOUT"), ("Address", "KAVERI BANK LTD, 19TH MAIN, SECTOR 1"), ("City", "BENGALURU 560102"),
+            ("State", "KARNATAKA"), ("Phone no.", "1800 000 0000"), ("Currency", "INR"), ("Cust ID", "48821907"),
+            ("Account No", "60100098765432   SAVINGS MAX"), ("A/C Open Date", "14/07/2017"), ("Account Status", "Regular"),
+            ("RTGS/NEFT IFSC", "KAVB0000412    MICR : 560999012"), ("Account Type", "SAVINGS MAX ACCOUNT (104)")]
+    for i, (k, v) in enumerate(info):
+        c.drawString(330, H - 80 - 8 * i, k); c.drawString(392, H - 80 - 8 * i, ": " + v)
+    c.drawString(40, H - 186, "From : 01/01/2026    To : 31/12/2026")
+    c.setFont("Times-Roman", 11); c.drawString(300, H - 186, "Statement of account")
     c.setFont("Times-Bold", 7)
-    for (t, x0, x1) in cols: c.drawCentredString((x0 + x1) / 2, H - 140, t)
-    return H - 158
+    for (t, x0, x1) in cols: c.drawCentredString((x0 + x1) / 2, H - 202, t)
+    c.setLineWidth(0.5); c.line(28, H - 206, 572, H - 206)
+    return H - 218
 
 def footer():
-    c.setFont("Times-Roman", 6)
-    c.drawString(40, 40, "DEMO BANK LIMITED  This is a made-up statement generated for testing Pocket Ledger. All names and numbers are fictional.")
+    c.setFont("Helvetica-Bold", 7); c.setFillColorRGB(0.05, 0.32, 0.45); c.drawString(40, 52, "KAVERI BANK LIMITED")
+    c.setFillColorRGB(0, 0, 0); c.setFont("Times-Roman", 6)
+    c.drawString(40, 44, "*Closing balance includes funds earmarked for hold and uncleared funds")
+    c.drawString(40, 37, "Contents of this statement will be considered correct if no error is reported within 30 days of receipt of statement.")
+    c.drawString(40, 30, "Registered Office: Kaveri Bank House, 12 Cauvery Road, Bengaluru 560001")
 
 p = 1; y = page_header(p); c.setFont("Times-Roman", 7.5)
 for i, (d, n, a, k, b) in enumerate(out):
     parts = wrap(n, 34)
-    if y - 11 * len(parts) < 60:
+    if y - 11 * len(parts) < 72:
         footer(); c.showPage(); p += 1; y = page_header(p); c.setFont("Times-Roman", 7.5)
     ds = d.strftime("%d/%m/%y")
     c.drawString(30, y, ds); c.drawString(72, y, parts[0])
