@@ -71,7 +71,8 @@ object Money {
     /** Formats minor units as Indian-style grouped rupees, e.g. 12345678 -> "1,23,456.78". */
     fun format(minor: Long, symbol: String = "₹", decimals: Boolean = true): String {
         val neg = minor < 0
-        val abs = kotlin.math.abs(minor)
+        // Whole rupees are rounded, not cut off.
+        val abs = kotlin.math.abs(minor).let { if (decimals) it else (it + 50) / 100 * 100 }
         val whole = abs / 100
         val frac = abs % 100
         val s = whole.toString()

@@ -19,18 +19,43 @@ import kotlin.coroutines.resume
 
 /** Small helpers so screens can be built in code (no XML layouts to keep in sync). */
 object Palette {
-    val bg = Color.parseColor("#F4F6F5")
+    // Pastel fills, each with one meaning. Text always stays deep ink.
+    val bg = Color.parseColor("#F7F7FA")
     val card = Color.WHITE
-    val text = Color.parseColor("#1B2420")
-    val muted = Color.parseColor("#66736D")
-    val debit = Color.parseColor("#C2463A")
-    val credit = Color.parseColor("#2E8B57")
-    val accent = Color.parseColor("#1E5B4F")
-    val line = Color.parseColor("#E2E7E4")
+    val text = Color.parseColor("#1E2433")
+    val muted = Color.parseColor("#6B6E7B")
+    val line = Color.parseColor("#ECEDF2")
+    val soft = Color.parseColor("#F1F2F7")
+    val periwinkle = Color.parseColor("#C9CFFF")
+    val periwinkleDeep = Color.parseColor("#3A44B8")
+    val mint = Color.parseColor("#BFE8CF")
+    val peach = Color.parseColor("#FFD3BD")
+    val lavender = Color.parseColor("#E1D4FF")
+    val sky = Color.parseColor("#CFE3F7")
+    val butter = Color.parseColor("#FFE3A3")
+    val butterSoft = Color.parseColor("#FFF6D6")
+    val rose = Color.parseColor("#FFD1D1")
+    val inkGreen = Color.parseColor("#1F6B45")
+    val inkRed = Color.parseColor("#A33A3A")
+    val inkAmber = Color.parseColor("#8A6200")
+    // Kept for older screens.
+    val debit = text
+    val credit = inkGreen
+    val accent = periwinkleDeep
     val category = intArrayOf(
-        Color.parseColor("#1E5B4F"), Color.parseColor("#E08E45"), Color.parseColor("#4C78A8"), Color.parseColor("#B5525C"),
-        Color.parseColor("#7A9E3B"), Color.parseColor("#8E6C8A"), Color.parseColor("#3E9BA6"), Color.parseColor("#C9A227"),
+        Color.parseColor("#C9CFFF"), Color.parseColor("#FFD3BD"), Color.parseColor("#CDEFE4"), Color.parseColor("#FFD1D8"),
+        Color.parseColor("#E1D4FF"), Color.parseColor("#CFE3F7"), Color.parseColor("#FFE3A3"), Color.parseColor("#D9F0C4"),
     )
+
+    fun forType(t: com.pocketledger.core.TxnType): Int = when (t) {
+        com.pocketledger.core.TxnType.EARNINGS -> mint
+        com.pocketledger.core.TxnType.REFUNDS -> butter
+        com.pocketledger.core.TxnType.TRANSFER_IN, com.pocketledger.core.TxnType.TRANSFER_OUT -> sky
+        com.pocketledger.core.TxnType.SPEND -> peach
+        com.pocketledger.core.TxnType.INVESTMENTS -> lavender
+    }
+
+    fun forCategory(c: com.pocketledger.core.Category): Int = category[c.ordinal % category.size]
 }
 
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -55,14 +80,26 @@ fun Context.label(text: CharSequence, sizeSp: Float = 14f, color: Int = Palette.
     }
 
 fun Context.card(): LinearLayout = vbox(14).apply {
-    background = GradientDrawable().apply { setColor(Palette.card); cornerRadius = dpf(14f) }
-    elevation = dpf(1f)
+    background = GradientDrawable().apply { setColor(Palette.card); cornerRadius = dpf(16f) }
 }
+
+fun Context.rounded(color: Int, radiusDp: Float): GradientDrawable =
+    GradientDrawable().apply { setColor(color); cornerRadius = dpf(radiusDp) }
 
 fun Context.button(text: String, onClick: () -> Unit): Button = Button(this).apply {
     this.text = text
     isAllCaps = false
+    setTextColor(Palette.text)
+    background = rounded(Palette.soft, 12f)
+    stateListAnimator = null
+    setPadding(dp(12), dp(10), dp(12), dp(10))
     setOnClickListener { onClick() }
+}
+
+fun Context.primaryButton(text: String, onClick: () -> Unit): Button = button(text, onClick).apply {
+    background = rounded(Palette.periwinkle, 12f)
+    setTextColor(Color.parseColor("#1E2466"))
+    setTypeface(typeface, Typeface.BOLD)
 }
 
 fun lp(w: Int = ViewGroup.LayoutParams.MATCH_PARENT, h: Int = ViewGroup.LayoutParams.WRAP_CONTENT, weight: Float = 0f) =

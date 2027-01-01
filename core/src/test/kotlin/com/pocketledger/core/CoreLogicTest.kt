@@ -101,3 +101,57 @@ class CoreLogicTest {
         assertEquals(true, LlmPrompts.categorize(items).startsWith("<|im_start|>system"))
     }
 }
+
+class ReleaseOneTest {
+    private fun t(desc: String, dir: Direction = Direction.DEBIT) = java.time.LocalDate.of(2027, 3, 5).let { Transaction(it, desc, 100_00, dir) }
+
+    @Test fun payeeNames() {
+        val p1 = PayeeParser.parse("/UPI/Demo Bank Ltd 009 UPI/P2M/612340849310/APOLLO PHARMACY")
+        assertEquals("Apollo Pharmacy", p1.name); assertEquals(true, p1.merchant); assertEquals("UPI", p1.method)
+        val p2 = PayeeParser.parse("/Send P/Demo Bank 009 UPI/P2A/400000890982/RAVI KUMAR/Kotak")
+        assertEquals("Ravi Kumar", p2.name); assertEquals(false, p2.merchant)
+        assertEquals("Swiggy", PayeeParser.parse("UPI-SWIGGY-SWIGGY@ICICI-ICIC0DC0099-612345678901-ORDER PAYMENT").name)
+        assertEquals("R K Sharma", PayeeParser.parse("NEFT DR-SBIN0001234-R K SHARMA-NETBANK, MUM-N123456789-HOUSE RENT").name)
+        assertEquals("Bigbasket Innovative Retail", PayeeParser.parse("POS 411111XXXXXX1111 120345 BIGBASKET INNOVATIVE RETAIL").name)
+        assertEquals("Demo Fitness Club", PayeeParser.parse("POS 411111XXXXXX1111 654321 20MAY26 BANGALORE DEMO FITNESS CLUB").name)
+        assertEquals("Netflix.com", PayeeParser.parse("ME DC SI 411111XXXXXX1111 NETFLIX.COM").name)
+        assertEquals("Cash withdrawal", PayeeParser.parse("NWD-411111XXXXXX1111-ATM00123-KORAMANGALA").name)
+        assertEquals("Savings interest", PayeeParser.parse("CREDIT INTEREST CAPITALISED").name)
+        assertEquals("Acme Finance", PayeeParser.parse("ACH D- ACME FINANCE LTD-EMI 000123456").name)
+        assertEquals("Makemytrip", PayeeParser.parse("POS 411111XXXXXX1111 556677 MAKEMYTRIP INDIA PVT LTD").name)
+        assertEquals("Amazon Seller Services", PayeeParser.parse("REFUND-AMAZON SELLER SERVICES-ORDER 402-1234567").name)
+    }
+
+    @Test fun merchantUpiIsSpendNotTransfer() {
+        val c = Categorizer()
+        val shop = c.categorize(t("/UPI/Demo Bank Ltd 009 UPI/P2M/612345997203/SAI VEGETABLES"))
+        assertEquals(Category.OTHER, shop.category)
+        assertEquals(TxnType.SPEND, TxnType.of(shop.category, Direction.DEBIT))
+        val person = c.categorize(t("/UPI/Demo Bank Ltd 009 UPI/P2A/612345997203/RAVI KUMAR"))
+        assertEquals(Category.TRANSFERS, person.category)
+        assertEquals(Category.REFUND, c.categorize(t("UPI/CRADJ/406219838691/18.03.2027", Direction.CREDIT)).category)
+    }
+
+    @Test fun twoTiers() {
+        assertEquals(TxnType.EARNINGS, TxnType.of(Category.SALARY, Direction.CREDIT))
+        assertEquals(TxnType.TRANSFER_IN, TxnType.of(Category.TRANSFERS, Direction.CREDIT))
+        assertEquals(TxnType.INVESTMENTS, TxnType.of(Category.INVESTMENTS, Direction.DEBIT))
+        assertEquals(TxnType.SPEND, TxnType.of(Category.RENT, Direction.DEBIT))
+        val d = java.time.LocalDate.of(2027, 2, 10)
+        val e = listOf(
+            LedgerEntry(Transaction(d, "a", 1000_00, Direction.DEBIT), Category.FOOD),
+            LedgerEntry(Transaction(d, "b", 5000_00, Direction.DEBIT), Category.TRANSFERS),
+            LedgerEntry(Transaction(d, "c", 9000_00, Direction.CREDIT), Category.SALARY),
+            LedgerEntry(Transaction(d.plusMonths(1), "d", 700_00, Direction.DEBIT), Category.FOOD),
+        )
+        val q = PeriodView(e, Period.of(Granularity.QUARTER, d))
+        assertEquals(6700_00, q.total(Direction.DEBIT))
+        assertEquals(1700_00, q.total(TxnType.SPEND))
+        assertEquals(3, q.monthlySpend().size)
+        val m = PeriodView(e, Period.of(Granularity.MONTH, d))
+        assertEquals(1000_00, m.total(TxnType.SPEND))
+        assertEquals("Jan to Mar 2027", q.period.label)
+        assertEquals("Apr to Jun 2027", q.period.shift(1).label)
+        assertEquals(2, PeriodView(e, Period.ALL).monthlySpend().size)
+    }
+}

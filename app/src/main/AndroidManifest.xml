@@ -10,7 +10,7 @@
         android:icon="@drawable/ic_launcher"
         android:label="Pocket Ledger"
         android:largeHeap="true"
-        android:theme="@android:style/Theme.Material.Light.DarkActionBar">
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <!-- Lets MediaPipe use the phone GPU where available. -->
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
@@ -37,7 +37,7 @@
                 <data android:mimeType="application/pdf" />
             </intent-filter>
         </activity>
-        <activity android:name=".TransactionsActivity" android:label="Transactions" />
-        <activity android:name=".SettingsActivity" android:label="Settings" />
+        <activity android:name=".TransactionsActivity" android:label="Activity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".SettingsActivity" android:label="You" />
     </application>
 </manifest>

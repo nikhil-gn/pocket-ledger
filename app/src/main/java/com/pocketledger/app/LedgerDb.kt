@@ -145,6 +145,28 @@ class LedgerDb(context: Context) : SQLiteOpenHelper(context, "ledger.db", null, 
         return out
     }
 
+    /**
+     * Re-runs the current rules over rows the person didn't set, and refreshes merchant keys.
+     * Used once after an update that improves the rules (for example UPI shop payments).
+     */
+    fun recategorizeAutomatic() {
+        val c = com.pocketledger.core.Categorizer(rules())
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (s in all()) {
+                val merchant = MerchantKey.of(s.txn.description)
+                if (s.source == CategorySource.RULE || s.source == CategorySource.FALLBACK) {
+                    val r = c.categorize(s.txn)
+                    db.execSQL("UPDATE txns SET category = ?, source = ?, merchant = ? WHERE id = ?", arrayOf<Any>(r.category.name, r.source.name, merchant, s.id))
+                } else {
+                    db.execSQL("UPDATE txns SET merchant = ? WHERE id = ?", arrayOf<Any>(merchant, s.id))
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
     fun setCategory(id: Long, category: Category, source: CategorySource) {
         writableDatabase.execSQL("UPDATE txns SET category = ?, source = ? WHERE id = ?", arrayOf<Any>(category.name, source.name, id))
     }

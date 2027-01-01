@@ -34,8 +34,14 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        content = vbox(12)
-        setContentView(ScrollView(this).apply { setBackgroundColor(Palette.bg); addView(content) })
+        window.statusBarColor = Palette.bg
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        content = vbox().apply { setPadding(dp(16), 0, dp(16), dp(20)) }
+        val root = vbox().apply { setBackgroundColor(Palette.bg) }
+        root.addView(topBar("You"))
+        root.addView(ScrollView(this).apply { addView(content) }, lp(h = 0, weight = 1f))
+        root.addView(bottomNav(Tab.YOU))
+        setContentView(root)
         render()
     }
 
@@ -51,11 +57,11 @@ class SettingsActivity : Activity() {
         modelStatus = label("", 14f, Palette.muted)
         val urlField = EditText(this).apply { setText(prefs.modelUrl); textSize = 12f; setSingleLine() }
         content.addView(card().apply {
-            addView(label("On-device AI (Qwen2.5 1.5B)", 16f, bold = true))
-            addView(label("Optional. Qwen runs fully on this phone and helps with merchants the rules don't know and with unusual statement layouts. It needs a one-time download of about 1.6 GB, and a phone with 6 GB of RAM or more.", 13f, Palette.muted), lp().apply { topMargin = dp(4) })
+            addView(label("Smart sorting", 17f, bold = true))
+            addView(label("Sorts payments the built-in rules don't know, and reads unusual statement layouts. It runs fully on this phone. One-time 1.6 GB download; works best on phones with 6 GB of memory or more.", 14f, Palette.muted), lp().apply { topMargin = dp(4) })
             addView(modelStatus, lp().apply { topMargin = dp(8) })
             addView(hbox().apply {
-                addView(button("Download") {
+                addView(primaryButton("Download") {
                     prefs.modelUrl = urlField.text.toString().trim()
                     try {
                         prefs.downloadId = ModelStore.startDownload(this@SettingsActivity, prefs.modelUrl)
@@ -73,18 +79,26 @@ class SettingsActivity : Activity() {
                     updateModelStatus()
                 }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             })
-            addView(label("Download link (change only if the file has moved)", 12f, Palette.muted), lp().apply { topMargin = dp(8) })
-            addView(urlField)
-            addView(switch("Use Qwen for categories rules don't cover", prefs.aiCategories) { prefs.aiCategories = it })
-            addView(switch("Use Qwen when a statement layout isn't recognised", prefs.aiParsing) { prefs.aiParsing = it })
-            addView(button("Label uncategorised transactions with Qwen now") { relabel() })
+            addView(switch("Sort payments the rules don't know", prefs.aiCategories) { prefs.aiCategories = it })
+            addView(switch("Read statement layouts the app doesn't recognise", prefs.aiParsing) { prefs.aiParsing = it })
+            val unsorted = app.db.needingAi().size
+            if (unsorted > 0) addView(button("Sort $unsorted unsorted payments now") { relabel() }, lp().apply { topMargin = dp(6) })
+            val adv = vbox().apply { visibility = android.view.View.GONE }
+            adv.addView(label("Model source (change only if the file has moved)", 13f, Palette.muted), lp().apply { topMargin = dp(8) })
+            adv.addView(urlField)
+            adv.addView(label("Model: Qwen2.5 1.5B Instruct, 8-bit, for MediaPipe", 13f, Palette.muted))
+            addView(label("Advanced ›", 14f, Palette.periwinkleDeep, bold = true).apply {
+                setPadding(0, dp(12), 0, dp(4))
+                setOnClickListener { adv.visibility = if (adv.visibility == android.view.View.GONE) android.view.View.VISIBLE else android.view.View.GONE }
+            })
+            addView(adv)
         })
 
         // ---- Learned rules
         val rules = app.db.rules()
         content.addView(card().apply {
-            addView(label("Your category rules", 16f, bold = true))
-            addView(label(if (rules.isEmpty()) "None yet. When you change a transaction's category and choose Remember, it shows up here." else "${rules.size} rules. Tap one to delete it.", 13f, Palette.muted))
+            addView(label("Categories you taught", 17f, bold = true))
+            addView(label(if (rules.isEmpty()) "None yet. When you change a payment's category and choose Always, it shows up here." else "${rules.size} rules. Tap one to delete it.", 13f, Palette.muted))
             rules.entries.take(200).forEach { (merchant, cat) ->
                 addView(label("$merchant → ${cat.label}", 14f).apply {
                     setPadding(0, dp(8), 0, dp(8))
@@ -97,7 +111,7 @@ class SettingsActivity : Activity() {
         val statements = app.db.statements()
         val fmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
         content.addView(card().apply {
-            addView(label("Imported statements", 16f, bold = true))
+            addView(label("Statements", 17f, bold = true))
             if (statements.isEmpty()) addView(label("None yet.", 13f, Palette.muted))
             statements.forEach { s ->
                 val range = if (s.from != null && s.to != null) "${s.from.format(fmt)} – ${s.to.format(fmt)}" else ""
@@ -110,9 +124,9 @@ class SettingsActivity : Activity() {
 
         // ---- Data
         content.addView(card().apply {
-            addView(label("Privacy", 16f, bold = true))
+            addView(label("Privacy & data", 17f, bold = true))
             addView(label("Statements, transactions and rules are stored only in this app's private storage. Nothing is uploaded; the internet is used only to download the model.", 13f, Palette.muted))
-            addView(button("Delete all data") { confirm("Delete all statements, transactions and rules? This can't be undone.") { app.db.deleteAll(); render() } })
+            addView(button("Delete all data") { confirm("Delete all statements, transactions and rules? This can't be undone.") { app.db.deleteAll(); app.period = null; render() } }.apply { setTextColor(Palette.inkRed) }, lp().apply { topMargin = dp(8) })
         }, lp().apply { topMargin = dp(12); bottomMargin = dp(24) })
 
         updateModelStatus()
@@ -140,11 +154,11 @@ class SettingsActivity : Activity() {
         modelStatus.text = when {
             state != null && state.running -> {
                 val pct = if (state.total > 0) " ${state.bytes * 100 / state.total}%" else ""
-                "Downloading…$pct (${state.bytes / 1_000_000} MB). You can leave this screen."
+                "Downloading…$pct (${state.bytes / 1_000_000} MB). You can keep using the app."
             }
             state != null && state.failed -> "The download failed. " + (ModelStore.failureReason(this, prefs.downloadId) ?: "Check the connection or the link, then try again.")
-            ModelStore.isReady(this) -> "Ready: ${ModelStore.file(this).length() / 1_000_000} MB on this phone."
-            else -> "Not downloaded."
+            ModelStore.isReady(this) -> "On · uses ${"%.1f".format(ModelStore.file(this).length() / 1e9)} GB on this phone"
+            else -> "Off · not downloaded yet"
         }
     }
 

@@ -18,6 +18,10 @@ class Prefs(context: Context) {
         get() = sp.getString("model_url", ModelStore.DEFAULT_URL) ?: ModelStore.DEFAULT_URL
         set(v) = sp.edit().putString("model_url", v).apply()
 
+    var dataVersion: Int
+        get() = sp.getInt("data_version", 1)
+        set(v) = sp.edit().putInt("data_version", v).apply()
+
     var downloadId: Long
         get() = sp.getLong("download_id", -1L)
         set(v) = sp.edit().putLong("download_id", v).apply()

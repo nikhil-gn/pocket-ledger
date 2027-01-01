@@ -28,13 +28,14 @@ class StatementImporter(private val context: Context) {
         val usedAiForLayout: Boolean,
         val aiLabelled: Int,
         val notes: List<String>,
+        val unsorted: Int = 0,
     )
 
     private val db get() = context.app.db
     private val prefs get() = context.app.prefs
 
-    suspend fun import(uri: Uri, password: String?, progress: (String) -> Unit): Outcome {
-        val name = displayName(uri)
+    suspend fun import(uri: Uri, password: String?, nameOverride: String? = null, progress: (String) -> Unit): Outcome {
+        val name = nameOverride ?: displayName(uri)
         val notes = ArrayList<String>()
         val extracted = PdfTextExtractor(context).extract(uri, password, progress)
         if (extracted.usedOcr) notes.add("This looked like a scanned PDF, so I read it with on-device text recognition.")
@@ -68,7 +69,8 @@ class StatementImporter(private val context: Context) {
         if (prefs.aiCategories && ModelStore.isReady(context)) {
             aiCount = labelWithQwen(db.byIds(ids).filter { it.source == CategorySource.FALLBACK }, progress)
         }
-        return Outcome(name, txns.size, ids.size, txns.size - ids.size, result, extracted.usedOcr, usedAi, aiCount, notes)
+        val unsorted = db.byIds(ids).count { it.source == CategorySource.FALLBACK }
+        return Outcome(name, txns.size, ids.size, txns.size - ids.size, result, extracted.usedOcr, usedAi, aiCount, notes, unsorted)
     }
 
     /** Asks Qwen to label rows that no rule matched, a few at a time. Returns how many it labelled. */

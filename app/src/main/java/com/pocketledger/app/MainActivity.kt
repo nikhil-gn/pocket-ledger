@@ -1,132 +1,56 @@
 package com.pocketledger.app
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.graphics.Typeface
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Spinner
-import android.widget.TableLayout
-import android.widget.TableRow
-import android.widget.TextView
 import com.pocketledger.core.Category
-import com.pocketledger.core.CategoryTotal
-import com.pocketledger.core.Dashboard
+import com.pocketledger.core.CategorySource
 import com.pocketledger.core.Direction
-import com.pocketledger.core.Money
+import com.pocketledger.core.Granularity
+import com.pocketledger.core.LedgerEntry
+import com.pocketledger.core.Period
+import com.pocketledger.core.PeriodView
+import com.pocketledger.core.TxnType
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-/** Dashboard: totals, monthly in vs out, categories, and a category-by-month table. */
-class MainActivity : Activity() {
+/** Home: pick a period, see Money in and Money out split into their types, then spend by category. */
+class MainActivity : BaseActivity() {
 
-    private val scope = MainScope()
     private lateinit var content: LinearLayout
-    private var dashboard: Dashboard? = null
-    private var period = 0 // index into periodOptions
-    private var matrixDirection = Direction.DEBIT
-    private val monthFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
-    private val shortFmt = DateTimeFormatter.ofPattern("MMM ''yy", Locale.ENGLISH)
+    private lateinit var scroll: ScrollView
+    private var rows: List<StoredTxn> = emptyList()
+    private var entries: List<LedgerEntry> = emptyList()
+    private var showAllCategories = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        content = vbox(12)
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(Palette.bg)
-            addView(content)
-        }
-        setContentView(scroll)
+        window.statusBarColor = Palette.bg
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        content = vbox().apply { setPadding(dp(16), 0, dp(16), dp(20)) }
+        scroll = ScrollView(this).apply { addView(content) }
+        val root = vbox().apply { setBackgroundColor(Palette.bg) }
+        root.addView(scroll, lp(h = 0, weight = 1f))
+        root.addView(bottomNav(Tab.HOME))
+        setContentView(root)
         showLastCrash()
         handleIncoming(intent)
     }
 
-    /** If the app crashed last time, say so once and let the person copy the details to send. */
-    private fun showLastCrash() {
-        val text = CrashLog.takeLast(this) ?: return
-        AlertDialog.Builder(this)
-            .setTitle("Pocket Ledger closed unexpectedly last time")
-            .setMessage("Sorry about that. You can copy the technical details and send them over so it can be fixed. They contain no statement data.\n\n" + text.take(600))
-            .setPositiveButton("Copy details") { _, _ ->
-                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("Pocket Ledger crash", text))
-                android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Dismiss", null)
-            .show()
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleIncoming(intent)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        reload()
-    }
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
-    }
-
-    // ------------------------------------------------------------ menu
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(0, 1, 0, "Import PDF").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        menu.add(0, 2, 1, "Transactions").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-        menu.add(0, 3, 2, "Settings").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            1 -> pickPdf()
-            2 -> startActivity(Intent(this, TransactionsActivity::class.java))
-            3 -> startActivity(Intent(this, SettingsActivity::class.java))
-            else -> return super.onOptionsItemSelected(item)
-        }
-        return true
-    }
-
-    // ------------------------------------------------------------ import
-
-    private fun pickPdf() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/pdf"
-            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-        }
-        startActivityForResult(i, REQ_PDF)
-    }
-
-    @Deprecated("Platform API; fine for this single-screen flow")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQ_PDF || resultCode != RESULT_OK || data == null) return
-        val uris = ArrayList<Uri>()
-        val clip = data.clipData
-        if (clip != null) for (i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri)
-        else data.data?.let { uris.add(it) }
-        importAll(uris)
-    }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleIncoming(intent) }
+    override fun onResume() { super.onResume(); reload() }
 
     private fun handleIncoming(intent: Intent?) {
         intent ?: return
@@ -135,255 +59,236 @@ class MainActivity : Activity() {
             Intent.ACTION_SEND -> @Suppress("DEPRECATION") (intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri)
             else -> null
         }
-        if (uri != null) {
-            intent.action = Intent.ACTION_MAIN // don't re-import on rotation
-            importAll(listOf(uri))
-        }
+        if (uri != null) { intent.action = Intent.ACTION_MAIN; importAll(listOf(uri to null)) }
     }
 
-    private fun importAll(uris: List<Uri>) {
-        if (uris.isEmpty()) return
-        scope.launch {
-            val busy = BusyDialog(this@MainActivity, "Reading statement")
-            busy.show()
-            val summaries = ArrayList<String>()
-            for (uri in uris) {
-                var password: String? = null
-                var wrong = false
-                while (true) {
-                    try {
-                        val out = withContext(Dispatchers.IO) { StatementImporter(this@MainActivity).import(uri, password) { busy.update(it) } }
-                        summaries.add(describe(out))
-                        break
-                    } catch (e: PasswordNeededException) {
-                        busy.dismiss()
-                        password = askPassword("This statement", wrong) ?: run { summaries.add("Skipped a password-protected file."); null }
-                        if (password == null) break
-                        wrong = true
-                        busy.show()
-                    } catch (e: Exception) {
-                        summaries.add("Couldn't read a file: ${e.message ?: e.javaClass.simpleName}")
-                        break
-                    }
-                }
+    private fun showLastCrash() {
+        val text = CrashLog.takeLast(this) ?: return
+        AlertDialog.Builder(this)
+            .setTitle("Pocket Ledger closed unexpectedly last time")
+            .setMessage("Sorry about that. You can copy the technical details and send them over so it can be fixed. They contain no statement data.\n\n" + text.take(600))
+            .setPositiveButton("Copy details") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Pocket Ledger crash", text))
             }
-            busy.dismiss()
-            reload()
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle("Import finished")
-                .setMessage(summaries.joinToString("\n\n"))
-                .setPositiveButton("OK", null)
-                .show()
-        }
+            .setNegativeButton("Dismiss", null).show()
     }
 
-    private fun describe(o: StatementImporter.Outcome): String {
-        if (o.found == 0) {
-            val hint = if (!ModelStore.isReady(this)) " Downloading the Qwen model in Settings lets me try unusual layouts." else ""
-            return "${o.fileName}: I couldn't find transactions in this file.$hint"
-        }
-        val sb = StringBuilder()
-        sb.append("${o.fileName}: ${o.found} transactions")
-        val from = o.result.fromDate; val to = o.result.toDate
-        if (from != null && to != null) sb.append(" from ${from.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))} to ${to.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))}")
-        sb.append(".")
-        if (o.duplicates > 0) sb.append(" ${o.duplicates} were already saved from an earlier statement.")
-        if (o.result.balanceComparable > 0) sb.append(" Running balance checks out on ${o.result.balanceMatched} of ${o.result.balanceComparable} rows.")
-        if (o.aiLabelled > 0) sb.append(" Qwen labelled ${o.aiLabelled}.")
-        o.notes.forEach { sb.append("\n• ").append(it) }
-        return sb.toString()
-    }
-
-    // ------------------------------------------------------------ dashboard
-
-    private fun reload() {
+    override fun reload() {
         scope.launch {
-            val rows = withContext(Dispatchers.IO) { app.db.all() }
-            dashboard = Dashboard(rows.map { it.entry() })
+            rows = withContext(Dispatchers.IO) { app.db.all() }
+            entries = rows.map { it.entry() }
             render()
         }
     }
 
-    private val periodOptions: List<Pair<String, Set<YearMonth>?>>
-        get() {
-            val months = dashboard?.months ?: emptyList()
-            val list = ArrayList<Pair<String, Set<YearMonth>?>>()
-            list.add("All months" to null)
-            for (n in listOf(3, 6, 12)) if (months.size > n) list.add("Last $n months" to months.takeLast(n).toSet())
-            months.reversed().forEach { list.add(it.format(monthFmt) to setOf(it)) }
-            return list
-        }
+    private fun currentPeriod(): Period {
+        val latest = entries.maxOfOrNull { it.txn.date } ?: LocalDate.now()
+        val p = app.period ?: Period.of(Granularity.MONTH, latest)
+        app.period = p
+        return p
+    }
+
+    private fun setPeriod(p: Period) { app.period = p; render() }
 
     private fun render() {
         content.removeAllViews()
-        val d = dashboard
-        if (d == null || d.entries.isEmpty()) {
-            renderEmpty(); return
-        }
-        val options = periodOptions
-        if (period >= options.size) period = 0
-        val selected = options[period].second
+        if (entries.isEmpty()) { renderWelcome(); return }
+        content.addView(topBar("Pocket Ledger", "+" to { pickPdf() }), lp().apply { leftMargin = -dp(16); rightMargin = -dp(16) })
 
-        // Period picker
-        val spinner = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options.map { it.first })
-            setSelection(period, false)
-            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    if (position != period) { period = position; render() }
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            }
-        }
-        content.addView(hbox().apply {
-            addView(label("Showing", 14f, Palette.muted))
-            addView(spinner, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        })
-
-        // Totals
-        val (out, inn) = d.totals(selected)
-        content.addView(hbox().apply {
-            addView(stat("Money in", Money.format(inn, decimals = false), Palette.credit), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(stat("Money out", Money.format(out, decimals = false), Palette.debit).also { it.margins(this@MainActivity, l = 8, r = 8) }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(8); rightMargin = dp(8) })
-            addView(stat("Net", Money.format(inn - out, decimals = false), if (inn >= out) Palette.credit else Palette.debit), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        }, lp().apply { topMargin = dp(8) })
-
-        // Monthly chart (always all months, so trends stay visible)
-        val monthly = d.monthly()
-        content.addView(card().apply {
-            addView(label("Monthly money in and out", 16f, bold = true))
+        val sample = app.db.statements().let { s -> s.isNotEmpty() && s.all { it.name == SAMPLE_NAME } }
+        if (sample) content.addView(card().apply {
+            background = rounded(Palette.butterSoft, 16f)
+            addView(label("You're looking at a made-up sample statement.", 14f, bold = true))
             addView(hbox().apply {
-                addView(legendDot(Palette.credit)); addView(label("In  ", 12f, Palette.muted))
-                addView(legendDot(Palette.debit)); addView(label("Out  · tap a month for details", 12f, Palette.muted))
-            }, lp().apply { topMargin = dp(4); bottomMargin = dp(6) })
-            val chart = MonthlyBarsView(this@MainActivity).apply {
-                data = monthly
-                onMonthTap = { i -> openTransactions(month = monthly[i].month) }
+                addView(primaryButton("Add my statement") { pickPdf() }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(button("Remove sample") { removeSample() }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(8) })
+            }, lp().apply { topMargin = dp(8) })
+        }, lp().apply { bottomMargin = dp(10) })
+
+        val period = currentPeriod()
+        val g = Granularity.entries
+        content.addView(segmented(g.map { it.label }, g.indexOf(period.granularity)) { i ->
+            val anchor = period.start ?: entries.maxOf { it.txn.date }
+            setPeriod(Period.of(g[i], anchor))
+        })
+        if (period.granularity != Granularity.ALL) {
+            content.addView(hbox().apply {
+                setPadding(0, dp(10), 0, dp(4))
+                addView(stepper("‹", "Earlier") { setPeriod(period.shift(-1)) })
+                addView(label(period.label, 17f, bold = true).apply { gravity = Gravity.CENTER }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(stepper("›", "Later") { setPeriod(period.shift(1)) })
+            })
+        } else {
+            val first = entries.minOf { it.txn.date }; val last = entries.maxOf { it.txn.date }
+            content.addView(label("All saved transactions · ${YearMonth.from(first).format(mfmt)} to ${YearMonth.from(last).format(mfmt)}", 14f, Palette.muted).apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(4))
+            })
+        }
+
+        val v = PeriodView(entries, period)
+        if (v.entries.isEmpty()) {
+            content.addView(card().apply {
+                addView(label("Nothing saved for ${period.label}.", 15f, bold = true))
+                addView(label("Add that statement, or step to another period.", 14f, Palette.muted))
+                addView(primaryButton("Add statement") { pickPdf() }, lp().apply { topMargin = dp(10) })
+            }, lp().apply { topMargin = dp(8) })
+            renderTrend(v, period)
+            return
+        }
+
+        content.addView(directionCard("Money in", Direction.CREDIT, v, period), lp().apply { topMargin = dp(8) })
+        content.addView(directionCard("Money out", Direction.DEBIT, v, period), lp().apply { topMargin = dp(10) })
+
+        val earned = v.total(TxnType.EARNINGS); val spent = v.total(TxnType.SPEND)
+        if (earned > 0) {
+            val kept = earned - spent
+            content.addView(label(if (kept >= 0) "You kept ${fmtMoney(kept)} of your earnings after spending." else "You spent ${fmtMoney(-kept)} more than you earned.", 14f, if (kept >= 0) Palette.inkGreen else Palette.text).apply {
+                setPadding(dp(4), dp(10), dp(4), 0)
+            })
+        }
+
+        val unsorted = rows.count { it.source == CategorySource.FALLBACK && period.contains(it.txn.date) && (it.category == Category.OTHER || it.category == Category.TRANSFERS || it.category == Category.INCOME) }
+        if (unsorted > 0) content.addView(card().apply {
+            background = rounded(Palette.butterSoft, 16f)
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(vbox().apply {
+                addView(label("$unsorted payments need a category", 15f, bold = true))
+                addView(label("Tap to sort them. Your answers are remembered.", 13f, Palette.muted))
+            }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(label("›", 22f, Palette.inkAmber, bold = true))
+            setOnClickListener { openActivity(period, unsortedOnly = true) }
+        }, lp().apply { topMargin = dp(10) })
+
+        val cats = v.byCategory(TxnType.SPEND)
+        if (cats.isNotEmpty()) content.addView(card().apply {
+            addView(hbox().apply {
+                addView(label("Spend by category", 16f, bold = true), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(label(fmtMoney(spent), 14f, Palette.muted))
+            })
+            val total = cats.sumOf { it.totalMinor }.coerceAtLeast(1)
+            val shown = if (showAllCategories) cats else cats.take(5)
+            shown.forEach { c ->
+                addView(hbox().apply {
+                    setPadding(0, dp(10), 0, dp(2))
+                    addView(avatar(c.category.label, Palette.forCategory(c.category), 34))
+                    addView(vbox().apply {
+                        setPadding(dp(10), 0, dp(8), 0)
+                        addView(label(c.category.label, 15f, bold = true))
+                        addView(label("${c.totalMinor * 100 / total}% · ${c.count} payment${if (c.count == 1) "" else "s"}", 13f, Palette.muted))
+                    }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(label(fmtMoney(c.totalMinor), 15f, bold = true))
+                    setOnClickListener { openActivity(period, direction = Direction.DEBIT, type = TxnType.SPEND, category = c.category) }
+                })
             }
-            addView(HorizontalScrollView(this@MainActivity).apply { isHorizontalScrollBarEnabled = false; addView(chart) })
-        }, lp().apply { topMargin = dp(12) })
+            if (cats.size > 5) addView(label(if (showAllCategories) "Show fewer" else "${cats.size - 5} more categories ›", 14f, Palette.periwinkleDeep, bold = true).apply {
+                setPadding(0, dp(12), 0, dp(2))
+                setOnClickListener { showAllCategories = !showAllCategories; render() }
+            })
+        }, lp().apply { topMargin = dp(10) })
 
-        // Category breakdowns
-        content.addView(categoryCard("Where the money went", d.byCategory(Direction.DEBIT, selected), Direction.DEBIT, selected), lp().apply { topMargin = dp(12) })
-        content.addView(categoryCard("Where the money came from", d.byCategory(Direction.CREDIT, selected), Direction.CREDIT, selected), lp().apply { topMargin = dp(12) })
-
-        // Category x month table
-        content.addView(matrixCard(d), lp().apply { topMargin = dp(12) })
+        renderTrend(v, period)
 
         val statements = app.db.statements().size
-        content.addView(label("${d.entries.size} transactions from $statements statement${if (statements == 1) "" else "s"}, ${d.months.first().format(monthFmt)} to ${d.months.last().format(monthFmt)}. Everything stays on this phone.", 12f, Palette.muted).apply {
-            gravity = Gravity.CENTER
-        }, lp().apply { topMargin = dp(16); bottomMargin = dp(24) })
+        content.addView(label("${entries.size} transactions from $statements statement${if (statements == 1) "" else "s"}. Everything stays on this phone.", 13f, Palette.muted).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
+        })
     }
 
-    private fun renderEmpty() {
+    private fun renderTrend(v: PeriodView, period: Period) {
+        val monthly = if (period.granularity == Granularity.MONTH) {
+            // The selected month with the five before it.
+            val m = YearMonth.from(period.start!!)
+            (5 downTo 0).map { k -> m.minusMonths(k.toLong()) }.map { ym ->
+                ym to entries.filter { YearMonth.from(it.txn.date) == ym && PeriodView.typeOf(it) == TxnType.SPEND }.sumOf { it.txn.amountMinor }
+            }
+        } else v.monthlySpend()
+        if (monthly.isEmpty() || monthly.all { it.second == 0L }) return
+        val sel = if (period.granularity == Granularity.MONTH) YearMonth.from(period.start!!) else null
         content.addView(card().apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            addView(label("No statements yet", 20f, bold = true))
-            addView(label("Import a bank statement PDF from any bank. It's read on this phone and never uploaded.", 14f, Palette.muted).apply {
-                gravity = Gravity.CENTER
-            }, lp().apply { topMargin = dp(8); bottomMargin = dp(12) })
-            addView(button("Import a PDF statement") { pickPdf() })
-            if (!ModelStore.isReady(this@MainActivity)) {
-                addView(label("Optional: download the Qwen model in Settings so unusual layouts and merchants can be handled offline.", 12f, Palette.muted).apply {
-                    gravity = Gravity.CENTER
-                }, lp().apply { topMargin = dp(12) })
-            }
-        }, lp().apply { topMargin = dp(40) })
+            addView(label(if (period.granularity == Granularity.MONTH) "Spend, last 6 months" else "Spend by month", 16f, bold = true))
+            addView(label("Tap a month to open it", 13f, Palette.muted))
+            addView(HorizontalScrollView(this@MainActivity).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(SpendColumnsView(this@MainActivity, monthly, sel) { ym -> setPeriod(Period.of(Granularity.MONTH, ym.atDay(1))) })
+            }, lp().apply { topMargin = dp(8) })
+        }, lp().apply { topMargin = dp(10) })
     }
 
-    private fun stat(title: String, value: String, color: Int): View = card().apply {
-        addView(label(title, 12f, Palette.muted))
-        addView(label(value, 16f, color, bold = true).apply { maxLines = 1 })
-    }
-
-    private fun legendDot(color: Int): View = View(this).apply {
-        background = android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = dpf(5f) }
-        layoutParams = lp(dp(10), dp(10)).apply { rightMargin = dp(4) }
-    }
-
-    private fun categoryCard(title: String, totals: List<CategoryTotal>, dir: Direction, months: Set<YearMonth>?): View = card().apply {
-        addView(label(title, 16f, bold = true))
-        if (totals.isEmpty()) {
-            addView(label("Nothing in this period.", 14f, Palette.muted)); return@apply
-        }
-        val sum = totals.sumOf { it.totalMinor }.coerceAtLeast(1)
-        totals.forEachIndexed { i, t ->
-            val color = if (dir == Direction.DEBIT) Palette.category[i % Palette.category.size] else Palette.credit
-            val row = vbox().apply {
-                setPadding(0, dp(10), 0, 0)
-                addView(hbox().apply {
-                    addView(label(t.category.label, 14f), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                    addView(label("${t.count} · ", 12f, Palette.muted))
-                    addView(label(Money.format(t.totalMinor, decimals = false), 14f, bold = true))
-                })
-                addView(ShareBarView(this@MainActivity, t.totalMinor.toFloat() / sum, color), lp().apply { topMargin = dp(4) })
-                setOnClickListener {
-                    openTransactions(month = months?.singleOrNull(), category = t.category, direction = dir)
-                }
-            }
-            addView(row)
-        }
-    }
-
-    private fun matrixCard(d: Dashboard): View = card().apply {
+    private fun directionCard(title: String, d: Direction, v: PeriodView, period: Period): View = card().apply {
+        val total = v.total(d)
         addView(hbox().apply {
-            addView(label("Categories by month", 16f, bold = true), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(button(if (matrixDirection == Direction.DEBIT) "Showing: out" else "Showing: in") {
-                matrixDirection = if (matrixDirection == Direction.DEBIT) Direction.CREDIT else Direction.DEBIT
-                render()
+            addView(label(title, 15f, Palette.muted), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(label(fmtMoney(total), 24f, if (d == Direction.CREDIT) Palette.inkGreen else Palette.text, bold = true))
+            setOnClickListener { openActivity(period, direction = d) }
+        })
+        val types = v.byType(d)
+        addView(StackBarView(this@MainActivity, types.map { it.totalMinor to Palette.forType(it.type) }), lp().apply { topMargin = dp(10); bottomMargin = dp(4) })
+        types.forEach { t ->
+            addView(hbox().apply {
+                setPadding(0, dp(8), 0, dp(2))
+                addView(View(this@MainActivity).apply { background = rounded(Palette.forType(t.type), 4f) }, lp(dp(12), dp(12)))
+                addView(label(t.type.label, 15f).apply { setPadding(dp(10), 0, 0, 0) }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(label(if (t.count == 0) "–" else fmtMoney(t.totalMinor), 15f, if (t.count == 0) Palette.muted else Palette.text, bold = t.count > 0))
+                if (t.count > 0) setOnClickListener { openActivity(period, direction = d, type = t.type) }
             })
-        })
-        val months = d.months
-        val (cats, grid) = d.matrix(matrixDirection, months)
-        val table = TableLayout(this@MainActivity).apply { setPadding(0, dp(6), 0, 0) }
-        fun cell(text: String, bold: Boolean = false, color: Int = Palette.text, alignEnd: Boolean = true) = TextView(this@MainActivity).apply {
-            this.text = text; textSize = 12f; setTextColor(color)
-            if (bold) setTypeface(typeface, Typeface.BOLD)
-            gravity = if (alignEnd) Gravity.END else Gravity.START
-            setPadding(dp(8), dp(6), dp(8), dp(6))
         }
-        table.addView(TableRow(this@MainActivity).apply {
-            addView(cell("Category", bold = true, alignEnd = false))
-            months.forEach { addView(cell(it.format(shortFmt), bold = true, color = Palette.muted)) }
-            addView(cell("Total", bold = true))
-        })
-        for (c in cats) {
-            val row = TableRow(this@MainActivity).apply {
-                addView(cell(c.label, alignEnd = false))
-                var total = 0L
-                months.forEach { m ->
-                    val v = grid[c]?.get(m) ?: 0L
-                    total += v
-                    addView(cell(if (v == 0L) "–" else Money.compact(v), color = if (v == 0L) Palette.muted else Palette.text).apply {
-                        setOnClickListener { openTransactions(month = m, category = c, direction = matrixDirection) }
-                    })
-                }
-                addView(cell(Money.compact(total), bold = true))
-            }
-            table.addView(row)
-        }
-        table.addView(TableRow(this@MainActivity).apply {
-            addView(cell("Total", bold = true, alignEnd = false))
-            val monthly = d.monthly()
-            months.forEachIndexed { i, _ ->
-                val v = if (matrixDirection == Direction.DEBIT) monthly[i].debitMinor else monthly[i].creditMinor
-                addView(cell(Money.compact(v), bold = true))
-            }
-            addView(cell(Money.compact(monthly.sumOf { if (matrixDirection == Direction.DEBIT) it.debitMinor else it.creditMinor }), bold = true))
-        })
-        addView(HorizontalScrollView(this@MainActivity).apply { addView(table) })
     }
 
-    private fun openTransactions(month: YearMonth? = null, category: Category? = null, direction: Direction? = null) {
+    private fun stepper(text: String, desc: String, onClick: () -> Unit) = label(text, 24f, Palette.periwinkleDeep, bold = true).apply {
+        gravity = Gravity.CENTER
+        contentDescription = desc
+        background = rounded(Palette.soft, 12f)
+        layoutParams = lp(dp(48), dp(44))
+        setOnClickListener { onClick() }
+    }
+
+    private fun openActivity(period: Period, direction: Direction? = null, type: TxnType? = null, category: Category? = null, unsortedOnly: Boolean = false) {
         startActivity(Intent(this, TransactionsActivity::class.java).apply {
-            month?.let { putExtra(TransactionsActivity.EXTRA_MONTH, it.toString()) }
-            category?.let { putExtra(TransactionsActivity.EXTRA_CATEGORY, it.name) }
+            putExtra(TransactionsActivity.EXTRA_GRAN, period.granularity.name)
+            period.start?.let { putExtra(TransactionsActivity.EXTRA_START, it.toString()) }
             direction?.let { putExtra(TransactionsActivity.EXTRA_DIRECTION, it.name) }
+            type?.let { putExtra(TransactionsActivity.EXTRA_TYPE, it.name) }
+            category?.let { putExtra(TransactionsActivity.EXTRA_CATEGORY, it.name) }
+            putExtra(TransactionsActivity.EXTRA_UNSORTED, unsortedOnly)
+            addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        })
+    }
+
+    private fun removeSample() {
+        app.db.statements().filter { it.name == SAMPLE_NAME }.forEach { app.db.deleteStatement(it.id) }
+        app.period = null
+        reload()
+    }
+
+    /** First launch: one promise, one action, and a way to try it with made-up data. */
+    private fun renderWelcome() {
+        content.addView(vbox().apply {
+            setPadding(dp(8), dp(28), dp(8), 0)
+            addView(FrameLayout(this@MainActivity).apply {
+                background = rounded(Color.parseColor("#EEF0FF"), 24f)
+                addView(vbox(14).apply {
+                    background = rounded(Color.WHITE, 14f)
+                    for (w in listOf(70, 92, 60, 84, 50)) addView(View(this@MainActivity).apply { background = rounded(Palette.line, 4f) }, lp(dp(w * 14 / 10), dp(7)).apply { bottomMargin = dp(9) })
+                }, FrameLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(24); topMargin = dp(28) })
+                addView(vbox(12).apply {
+                    background = rounded(Palette.periwinkle, 16f)
+                    addView(label("March spend", 12f, Color.parseColor("#1E2466")))
+                    addView(label("₹62,340", 20f, Color.parseColor("#1E2466"), bold = true))
+                    addView(StackBarView(this@MainActivity, listOf(40L to Palette.peach, 25L to Palette.mint, 35L to Palette.lavender)), lp().apply { topMargin = dp(6) })
+                }, FrameLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.BOTTOM).apply { rightMargin = dp(20); bottomMargin = dp(22) })
+            }, lp(h = dp(230)))
+            addView(label("See where your money goes.", 28f, bold = true), lp().apply { topMargin = dp(26) })
+            addView(label("Add a bank statement PDF. It's read on this phone and never uploaded anywhere.", 16f, Palette.muted), lp().apply { topMargin = dp(8) })
+            addView(label("🔒 Works offline  ·  Any Indian bank's PDF", 14f, Palette.muted), lp().apply { topMargin = dp(12) })
+            addView(primaryButton("Add a bank statement") { pickPdf() }, lp(h = dp(52)).apply { topMargin = dp(28) })
+            addView(button("Try with a made-up sample first") { importSample() }, lp(h = dp(50)).apply { topMargin = dp(10) })
+            addView(label("Tip: in your email app, open the statement and tap Share → Pocket Ledger.", 13f, Palette.muted).apply { gravity = Gravity.CENTER }, lp().apply { topMargin = dp(18) })
         })
     }
 
     companion object {
-        private const val REQ_PDF = 41
+        private val mfmt = java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.ENGLISH)
     }
 }

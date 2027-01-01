@@ -5,6 +5,16 @@ money in and out by category, month by month. Statement reading and categories w
 an optional on-device Qwen model handles merchants and layouts the rules don't know.
 Nothing is uploaded anywhere.
 
+## What's new in 0.2.0 (release 1 of the redesign)
+
+- **Two tiers:** Money in and Money out on top; under them earnings, refunds and transfers in, and spend, investments and transfers out. Categories sit under those. Filter on either tier or both.
+- **Periods:** Month, Quarter, Year or All on Home, and any of them as a filter in Activity.
+- **UPI payee names:** shop payments (UPI P2M) count as spend, not transfers; person payments (P2A) stay transfers. Rows show clean names like "Apollo Pharmacy" with the bank narration one tap away.
+- **New Home, Activity and You screens** in a pastel palette, with bottom navigation and no floating buttons. Add statement is the + in the top bar.
+- **First launch:** a welcome screen with one action, plus a made-up sample statement to try first.
+- **After import:** a plain summary, a balance check in words, and an offer to download smart sorting when payments are left unsorted.
+- Saved rows are re-sorted once with the improved rules when you update (your own changes are kept).
+
 ## What it does
 
 - **Import a PDF statement from any bank.** Use *Import PDF*, or "Open with / Share to Pocket Ledger"

@@ -59,6 +59,12 @@ object MerchantKey {
     )
 
     fun of(narration: String): String {
+        val payee = PayeeParser.parse(narration).name.lowercase().replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+        if (payee.length >= 3 && payee != "upi payment") return payee
+        return legacy(narration)
+    }
+
+    private fun legacy(narration: String): String {
         val tokens = narration.lowercase().replace(Regex("[^a-z0-9.]+"), " ").split(' ')
             .map { it.trim('.') }
             .filter { t -> t.length > 1 && t.none(Char::isDigit) && !t.contains("xx") && t !in stop }
@@ -79,7 +85,7 @@ class Categorizer(private val learned: Map<String, Category> = emptyMap()) {
     private val rules = listOf(
         Rule(Category.SALARY, listOf("salary", "sal cr", "payroll", "salaries")),
         Rule(Category.INTEREST, listOf("int.pd", "int pd", "interest", "int.coll", "sb int")),
-        Rule(Category.REFUND, listOf("refund", "reversal", "cashback", "rev ", "chargeback")),
+        Rule(Category.REFUND, listOf("refund", "reversal", "cashback", "rev ", "chargeback", "cradj")),
         Rule(Category.FEES, listOf("markup", "charges", "chrg", "gst", "service tax", "annual fee", "sms alert", "penalty", "dcc", "min bal", "cheque book", "chq book", "fee ")),
         Rule(Category.CASH, listOf("atm", "nwd", "cash wdl", "cash withdrawal", "atw", "awb", "cwdr", "self wdl")),
         Rule(Category.RENT, listOf("rent", "nobroker", "housing.com", "nestaway")),
@@ -122,6 +128,9 @@ class Categorizer(private val learned: Map<String, Category> = emptyMap()) {
     /** Used when the model is off or unsure. */
     fun fallback(t: Transaction): Categorized {
         val norm = normalize(t.description)
+        // UPI "P2M" means the money went to a merchant: that's spending, not a transfer.
+        if (t.direction == Direction.DEBIT && PayeeParser.parse(t.description).merchant == true)
+            return Categorized(Category.OTHER, CategorySource.FALLBACK)
         if (transferWords.any { matches(norm, it) }) return Categorized(Category.TRANSFERS, CategorySource.FALLBACK)
         return Categorized(if (t.direction == Direction.CREDIT) Category.INCOME else Category.OTHER, CategorySource.FALLBACK)
     }

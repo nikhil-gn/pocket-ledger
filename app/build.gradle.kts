@@ -13,8 +13,8 @@ android {
         applicationId = "com.pocketledger.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.2.0"
         // On-device Qwen (MediaPipe) runs on 64-bit ARM phones.
         ndk { abiFilters += listOf("arm64-v8a") }
     }

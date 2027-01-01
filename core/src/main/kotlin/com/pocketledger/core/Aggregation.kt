@@ -51,3 +51,35 @@ class Dashboard(entries: List<LedgerEntry>) {
             f.filter { it.txn.direction == Direction.CREDIT }.sumOf { it.txn.amountMinor }
     }
 }
+
+
+data class TypeTotal(val type: TxnType, val totalMinor: Long, val count: Int)
+
+/** Two-tier views over one period: Money in / Money out, then their types, then categories. */
+class PeriodView(all: List<LedgerEntry>, val period: Period) {
+    val entries: List<LedgerEntry> = all.filter { period.contains(it.txn.date) }
+    private val allMonths = all.map { YearMonth.from(it.txn.date) }.distinct().sorted()
+
+    fun total(d: Direction): Long = entries.filter { it.txn.direction == d }.sumOf { it.txn.amountMinor }
+
+    fun total(t: TxnType): Long = entries.filter { typeOf(it) == t }.sumOf { it.txn.amountMinor }
+
+    fun byType(d: Direction): List<TypeTotal> = TxnType.forDirection(d).map { t ->
+        val list = entries.filter { typeOf(it) == t }
+        TypeTotal(t, list.sumOf { it.txn.amountMinor }, list.size)
+    }
+
+    fun byCategory(t: TxnType): List<CategoryTotal> = entries.filter { typeOf(it) == t }
+        .groupBy { it.category }
+        .map { (c, l) -> CategoryTotal(c, l.sumOf { it.txn.amountMinor }, l.size) }
+        .sortedByDescending { it.totalMinor }
+
+    /** Spend per month across the period (for ALL, every month with data). */
+    fun monthlySpend(): List<Pair<YearMonth, Long>> = period.months(allMonths).map { m ->
+        m to entries.filter { YearMonth.from(it.txn.date) == m && typeOf(it) == TxnType.SPEND }.sumOf { it.txn.amountMinor }
+    }
+
+    companion object {
+        fun typeOf(e: LedgerEntry) = TxnType.of(e.category, e.txn.direction)
+    }
+}
