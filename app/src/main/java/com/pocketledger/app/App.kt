@@ -21,9 +21,10 @@ class App : Application() {
         PDFBoxResourceLoader.init(applicationContext)
         db = LedgerDb(this)
         prefs = Prefs(this)
-        if (prefs.dataVersion < 3) {
-            // Rule updates (0.2.0: UPI shop payments; 0.2.1: bonus, school fees, insurance, local shops): refresh rows the person didn't set.
-            Thread { runCatching { db.recategorizeAutomatic() }; prefs.dataVersion = 3 }.start()
+        if (prefs.dataVersion < 4) {
+            // Rule updates (0.2.0 UPI shops; 0.2.1 bonus, school, insurance; 0.3.2 new categories and shop names):
+            // refresh rows the person didn't set.
+            Thread { runCatching { db.recategorizeAutomatic() }; prefs.dataVersion = 4 }.start()
         }
         if (prefs.downloadId >= 0) {
             // 0.2.0 used Android's download service, which some phones refuse. Clear anything it left behind.

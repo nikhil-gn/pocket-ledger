@@ -5,6 +5,16 @@ money in and out by category, month by month. Statement reading and categories w
 an optional on-device Qwen model handles merchants and layouts the rules don't know.
 Nothing is uploaded anywhere.
 
+## What's new in 0.3.2
+
+- Statements whose rows are bordered boxes, with the date and amounts on the last line of a wrapped description, now read correctly. Before, each payment took the description of the payment below it. Made-up test: `layout_f_wrapped_bottom` (from `tools/make_wrapped_statement.py`).
+- New categories: Groceries & household, Personal care, Household help, Home & maintenance, Kids & education, Health & medical, Fitness, Taxes & government, Gifts & donations, Transfers to my accounts, Transfers to family & friends, and Reversed payment.
+- More shop-name rules (juice, ice cream, rice, bazaar, vegi, medicals, salon, hardware, tiffin and more), self transfers, term deposits and clearing-corporation SIP debits.
+- A payment that failed and came back (same amount within a week, with a reversal or the same reference) is marked Reversed payment and kept out of spend and refunds.
+- Smart sorting answers without randomness, reads replies leniently, asks again as plain text if a reply can't be read, and keeps the last run's questions and answers (You > Advanced). You > Test smart sorting asks about six made-up payees and shows exactly what the model said.
+- Sort by payee: from Home's "need a category" card, unsorted payees with the biggest amounts first; one tap sorts every payment to a payee and remembers it, with Undo.
+- Check smart sorting: from You, what smart sorting chose, to keep or change; Activity has a "Smart sorted" filter.
+
 ## What's new in 0.3.1
 
 - Importing is fast again: the statement is saved with the rules first, and smart sorting then runs in the background with a notification. Home shows its progress, with a Sort later link; the notification has Stop.

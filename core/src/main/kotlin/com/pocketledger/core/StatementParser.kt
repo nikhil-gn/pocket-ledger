@@ -7,14 +7,16 @@ import kotlin.math.abs
  * Bank-agnostic statement parser working on positioned words.
  *
  * 1. Group words into lines; find the table header by its column words (date, narration, debit, credit, balance...).
- * 2. A line that starts with a date and carries money is a transaction; following lines without a date are
- *    wrapped narration (also across page breaks).
+ * 2. A line that starts with a date and carries money is a transaction. Lines without a date are wrapped
+ *    narration. Some banks print the date on the narration's first line (text continues below); others on its
+ *    last line (text starts above). Each run of such lines goes to the row above or below by the vertical gaps:
+ *    lines of one table cell sit closer together than lines of neighbouring rows.
  * 3. Money is assigned to the nearest header column. Where columns are missing or ambiguous, the running
  *    balance decides debit vs credit (balance went down by the amount = debit).
  */
 class StatementParser {
 
-    enum class Col { DATE, VALUE_DATE, DESC, REF, DEBIT, CREDIT, AMOUNT, DRCR, BALANCE }
+    enum class Col { DATE, VALUE_DATE, DESC, REF, DEBIT, CREDIT, AMOUNT, DRCR, BALANCE, OTHER }
 
     data class Column(val type: Col, val left: Float, val right: Float) {
         val cx: Float get() = (left + right) / 2f
@@ -30,7 +32,12 @@ class StatementParser {
         var balance: Long? = null,
         var lastY: Float,
         var page: Int,
+        val dateY: Float = lastY,
+        val datePage: Int = page,
     )
+
+    /** A narration line with no date, waiting to be given to the row above or below it. */
+    private class TextLine(val words: List<Word>, val y: Float, val page: Int, val cols: List<Column>, val orphan: Boolean = false)
 
     fun parse(words: List<Word>): ParseResult {
         val lines = Layout.lines(words)
@@ -50,6 +57,7 @@ class StatementParser {
 
         var opening: Long? = null
         val rows = ArrayList<RawRow>()
+        val seq = ArrayList<Any>() // RawRow and TextLine in reading order
         var current: RawRow? = null
         var columns: List<Column> = emptyList()
         var lastPage = -1
@@ -87,8 +95,16 @@ class StatementParser {
                     current = null
                     continue
                 }
-                rows.add(row)
+                rows.add(row); seq.add(row)
                 current = row
+                continue
+            }
+
+            // Text above the first row of a table may be that row's narration (date printed on its last line).
+            if (current == null && header != null && columns.isNotEmpty() && !isNoise(lower) &&
+                line.words.none { AmountParser.parse(it.text) != null } && looksLikeTxnText(line.words)
+            ) {
+                seq.add(TextLine(line.words, line.y, line.page, columns, orphan = true))
                 continue
             }
 
@@ -100,13 +116,72 @@ class StatementParser {
             if (!sameBlock || isNoise(lower)) continue
             val hasMoney = line.words.any { AmountParser.parse(it.text) != null }
             if (hasMoney && (cur.debit != null || cur.credit != null || cur.amount != null)) { current = null; continue }
-            fillRow(cur, line.words, columns, dates)
+            if (hasMoney) fillRow(cur, line.words, columns, dates)
+            else seq.add(TextLine(line.words, line.y, line.page, columns))
             cur.lastY = line.y; cur.page = line.page
         }
+        assignText(seq, dates)
 
         val good = rows.filter { it.debit != null || it.credit != null || it.amount != null }
         if (good.size < rows.size) warnings.add("${rows.size - good.size} dated rows had no amount and were skipped.")
         return resolve(good, opening, headerFound, warnings)
+    }
+
+    /**
+     * Gives each run of dateless narration lines to the row above or below. Within a run, the biggest vertical gap
+     * is the border between two rows. Runs with no clear gap follow the statement's usual direction.
+     */
+    private fun assignText(seq: List<Any>, dates: DateParser) {
+        data class Run(val prev: RawRow?, val texts: List<TextLine>, val next: RawRow?)
+        val runs = ArrayList<Run>()
+        var prev: RawRow? = null
+        var buf = ArrayList<TextLine>()
+        for (item in seq) {
+            when (item) {
+                is TextLine -> buf.add(item)
+                is RawRow -> { if (buf.isNotEmpty()) runs.add(Run(prev, buf, item)); buf = ArrayList(); prev = item }
+            }
+        }
+        if (buf.isNotEmpty()) runs.add(Run(prev, buf, null))
+
+        val inf = Float.MAX_VALUE
+        // For each run: how many lines (from the top) belong to the row above, or null when unclear.
+        val splits = runs.map { r ->
+            val t = r.texts
+            val gaps = ArrayList<Float>()
+            gaps += if (r.prev != null && r.prev.datePage == t.first().page) t.first().y - r.prev.dateY else inf
+            for (k in 1 until t.size) gaps += if (t[k].page == t[k - 1].page) t[k].y - t[k - 1].y else inf
+            gaps += if (r.next != null && r.next.datePage == t.last().page) r.next.dateY - t.last().y else inf
+            val finite = gaps.filter { it < inf }
+            if (finite.size < 2) null else {
+                val m = gaps.indices.filter { gaps[it] < inf }.maxBy { gaps[it] }
+                val others = finite.sorted().dropLast(1)
+                if (gaps[m] >= others.last() * 1.25f) m else null
+            }
+        }
+        var up = 0; var down = 0
+        runs.forEachIndexed { i, r -> val s = splits[i] ?: return@forEachIndexed; if (s == r.texts.size) up++ else down++ }
+        val textAbove = down > up // narration mostly starts above the date line
+
+        runs.forEachIndexed { i, r ->
+            val n = r.texts.size
+            var s = splits[i] ?: if (textAbove) 0 else n
+            if (r.next == null) s = n
+            if (r.prev == null) s = 0
+            // Text that followed a summary or closing line can only open the next row, never extend the last one.
+            val firstOrphan = r.texts.indexOfFirst { it.orphan }
+            if (firstOrphan >= 0) s = minOf(s, firstOrphan)
+            if (r.next == null && firstOrphan >= 0) {
+                if (s > 0 && r.prev != null) for (t in r.texts.subList(0, s)) fillRow(r.prev, t.words, t.cols, dates)
+                return@forEachIndexed
+            }
+            if (s > 0 && r.prev != null) for (t in r.texts.subList(0, s)) fillRow(r.prev, t.words, t.cols, dates)
+            if (s < n && r.next != null) {
+                val tmp = RawRow(r.next.date, StringBuilder(), lastY = 0f, page = 0)
+                for (t in r.texts.subList(s, n)) fillRow(tmp, t.words, t.cols, dates)
+                if (tmp.desc.isNotEmpty()) r.next.desc.insert(0, if (r.next.desc.isEmpty()) tmp.desc.toString() else tmp.desc.toString() + " ")
+            }
+        }
     }
 
     // ---------------------------------------------------------------- header
@@ -124,6 +199,7 @@ class StatementParser {
             has("value") -> Col.VALUE_DATE
             has("date") || w.firstOrNull() == "dt" || p == "txn dt" || p == "tran dt" -> Col.DATE
             has("chq", "cheque", "ref", "instrument", "utr") -> Col.REF
+            has("branch", "init") || w == listOf("br") || p == "sol" -> Col.OTHER
             has("narration", "description", "particular", "detail", "remark", "transaction", "desc") -> Col.DESC
             has("amount", "amt") -> Col.AMOUNT
             else -> null
@@ -214,6 +290,7 @@ class StatementParser {
                 col?.type == Col.VALUE_DATE && dates.single(w.text) != null -> Unit
                 col?.type == Col.DATE && dates.single(w.text) != null -> Unit
                 col?.type == Col.REF && w.text.count { it.isDigit() } >= 5 -> Unit
+                col?.type == Col.OTHER -> Unit
                 cols.isEmpty() && dates.single(w.text) != null && row.desc.isEmpty() -> Unit
                 else -> { if (row.desc.isNotEmpty()) row.desc.append(' '); row.desc.append(w.text) }
             }

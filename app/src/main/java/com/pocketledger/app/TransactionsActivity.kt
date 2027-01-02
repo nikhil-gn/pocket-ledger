@@ -52,6 +52,7 @@ class TransactionsActivity : BaseActivity() {
     private var type: TxnType? = null
     private var category: Category? = null
     private var unsortedOnly = false
+    private var smartOnly = false
     private var group = Group.DAY
     private var query = ""
     private var searching = false
@@ -186,6 +187,7 @@ class TransactionsActivity : BaseActivity() {
         chips += chip(category?.let { "${it.label} ×" } ?: "Category ▾", category != null) { if (category != null) { category = null; renderFilters(); apply() } else pickCategory() }
         chips += chip("Group: ${group.label.lowercase()} ▾", false) { pickGroup() }
         if (unsortedOnly) chips += chip("Needs a category ×", true) { unsortedOnly = false; renderFilters(); apply() }
+        if (smartOnly || all.any { it.source == CategorySource.AI }) chips += chip(if (smartOnly) "Smart sorted ×" else "Smart sorted", smartOnly) { smartOnly = !smartOnly; renderFilters(); apply() }
         filters.addView(chipRow(chips), lp().apply { topMargin = dp(10); bottomMargin = dp(4) })
     }
 
@@ -252,6 +254,7 @@ class TransactionsActivity : BaseActivity() {
                 (type == null || typeOf(s) == type) &&
                 (ignoreCategory || category == null || s.category == category) &&
                 (!unsortedOnly || needsCategory(s.category, s.source)) &&
+                (!smartOnly || s.source == CategorySource.AI) &&
                 (q.isEmpty() || s.txn.description.lowercase().contains(q) || s.category.label.lowercase().contains(q) ||
                     (qDigits.length >= 2 && (s.txn.amountMinor / 100).toString().contains(qDigits)))
         }
@@ -276,7 +279,7 @@ class TransactionsActivity : BaseActivity() {
                 .forEach { (p, g) -> header("$p · ${g.size}", g); out += g }
         }
         items = out
-        val active = period.granularity != Granularity.ALL || direction != null || type != null || category != null || unsortedOnly || query.isNotEmpty()
+        val active = period.granularity != Granularity.ALL || direction != null || type != null || category != null || unsortedOnly || smartOnly || query.isNotEmpty()
         val o = list.filter { it.txn.direction == Direction.DEBIT }.sumOf { it.txn.amountMinor }
         val i = list.filter { it.txn.direction == Direction.CREDIT }.sumOf { it.txn.amountMinor }
         emptyState.visibility = if (!hasAny) View.VISIBLE else View.GONE
@@ -304,7 +307,7 @@ class TransactionsActivity : BaseActivity() {
                 isChecked = true
                 textSize = 14f
             }
-            val options = Category.entries.filter { it.allowedFor(s.txn.direction) && it != Category.OTHER || it == s.category }
+            val options = Category.shown.filter { (it.allowedFor(s.txn.direction) && it != Category.OTHER && it != Category.REVERSED) || it == s.category }
             val grid = chipRow(options.map { c ->
                 chip(c.label, c == s.category) {
                     dlg.dismiss()

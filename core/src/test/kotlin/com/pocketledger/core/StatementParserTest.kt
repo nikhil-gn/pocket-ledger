@@ -53,4 +53,7 @@ class StatementParserTest {
     @Test fun singleAmountColumnWithDrCr() = check("layout_c_amount_drcr")
     @Test fun noHeaderUsesRunningBalance() = check("layout_d_no_header")
     @Test fun usMonthFirstDates() = check("layout_e_month_first")
+
+    /** Bordered cells where the date and amounts sit on the last line of a wrapped narration. */
+    @Test fun wrappedNarrationWithDateOnLastLine() { check("layout_f_wrapped_bottom"); checkDescriptions("layout_f_wrapped_bottom") }
 }

@@ -18,11 +18,11 @@ enum class TxnType(val label: String, val direction: Direction) {
         fun of(category: Category, direction: Direction): TxnType =
             if (direction == Direction.CREDIT) when (category) {
                 Category.REFUND -> REFUNDS
-                Category.TRANSFERS, Category.INVESTMENTS -> TRANSFER_IN
+                Category.TRANSFERS, Category.OWN_TRANSFER, Category.INVESTMENTS, Category.REVERSED -> TRANSFER_IN
                 else -> EARNINGS
             } else when (category) {
                 Category.INVESTMENTS -> INVESTMENTS
-                Category.TRANSFERS -> TRANSFER_OUT
+                Category.TRANSFERS, Category.OWN_TRANSFER, Category.REVERSED -> TRANSFER_OUT
                 else -> SPEND
             }
 

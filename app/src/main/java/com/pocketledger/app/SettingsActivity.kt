@@ -172,7 +172,9 @@ class SettingsActivity : Activity() {
             if (!SmartSorting.busy && undo > 0) addView(hbox().apply {
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 val txt = if (SmartSorting.lastSorted >= 0) "Last run sorted ${SmartSorting.lastSorted} of ${SmartSorting.lastConsidered} payments." else "Smart sorting changed $undo payments last time."
-                addView(label(txt, 13f, Palette.muted), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(label("$txt Check them ›", 13f, Palette.periwinkleDeep).apply {
+                    setOnClickListener { startActivity(Intent(this@SettingsActivity, ReviewActivity::class.java).putExtra(ReviewActivity.EXTRA_SMART, true)) }
+                }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(label("Undo", 14f, Palette.periwinkleDeep, bold = true).apply {
                     setPadding(dp(12), dp(8), 0, dp(8))
                     setOnClickListener {
@@ -185,6 +187,7 @@ class SettingsActivity : Activity() {
                 })
             }, lp().apply { topMargin = dp(6) })
 
+            if (ready && !SmartSorting.busy) addView(button("Test smart sorting") { testSorting() }, lp().apply { topMargin = dp(6) })
             addView(switch("Sort payments the rules don't know", prefs.aiCategories) { prefs.aiCategories = it })
             addView(switch("Read statement layouts the app doesn't recognise", prefs.aiParsing) { prefs.aiParsing = it })
             val urlField = EditText(this@SettingsActivity).apply { setText(prefs.modelUrl); textSize = 12f; setSingleLine() }
@@ -193,6 +196,12 @@ class SettingsActivity : Activity() {
             adv.addView(urlField)
             adv.addView(button("Save source") { prefs.modelUrl = urlField.text.toString().trim(); toast("Saved") })
             adv.addView(label("Model: Qwen2.5 1.5B Instruct, 8-bit, for MediaPipe", 13f, Palette.muted), lp().apply { topMargin = dp(6) })
+            adv.addView(button("Show the last run's answers") {
+                val log = SmartSortLog.read(this@SettingsActivity).ifBlank { "No run yet." }
+                AlertDialog.Builder(this@SettingsActivity).setTitle("Last smart sorting run")
+                    .setView(ScrollView(this@SettingsActivity).apply { addView(label(log, 12f).apply { setPadding(dp(20), dp(8), dp(20), dp(8)); setTextIsSelectable(true) }) })
+                    .setPositiveButton("OK", null).setNeutralButton("Copy") { _, _ -> copy(log) }.show()
+            }, lp().apply { topMargin = dp(6) })
             if (ready && !SmartSorting.busy) adv.addView(button("Remove smart sorting (frees 1.6 GB)") {
                 confirm("Remove the model from this phone? Your categories stay as they are.") {
                     ModelStore.delete(this@SettingsActivity); SmartSorting.clearUndo(this@SettingsActivity); shownKey = ""; refreshModelCard()
@@ -203,6 +212,44 @@ class SettingsActivity : Activity() {
                 setOnClickListener { adv.visibility = if (adv.visibility == android.view.View.GONE) android.view.View.VISIBLE else android.view.View.GONE }
             })
             addView(adv)
+        }
+    }
+
+    /** Asks the model about a few made-up shops and shows exactly what it answered, how long it took, and what the app read. */
+    private fun testSorting() {
+        val samples = listOf(
+            "UPI/P2M/100000000001/FROSTY ICE CREAMS/UPI/Sample Bank" to 12000L,
+            "UPI/P2M/100000000002/SUNRISE RICE TRADERS/UPI/Sample Bank" to 64000L,
+            "UPI/P2M/100000000003/METRO BAZAAR 3/UPI/Sample Bank" to 48000L,
+            "UPI/P2M/100000000004/LAKEVIEW PHARMA/UPI/Sample Bank" to 30000L,
+            "UPI/P2M/100000000005/PIXEL MOBILES/UPI/Sample Bank" to 129900L,
+            "UPI/P2A/100000000006/K MOHAN/UPI/Sample Bank" to 500000L,
+        )
+        val items = samples.mapIndexed { i, (d, a) -> com.pocketledger.core.LlmPrompts.Item(i + 1, com.pocketledger.core.LlmPrompts.shortLabel(d), com.pocketledger.core.Direction.DEBIT, a) }
+        scope.launch {
+            val busy = BusyDialog(this@SettingsActivity, "Testing smart sorting")
+            busy.show(); busy.update("Asking about 6 made-up payees. The first run loads the model, so it can take a minute.")
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = StringBuilder()
+                    for (plain in listOf(false, true)) {
+                        val prompt = if (plain) com.pocketledger.core.LlmPrompts.categorizePlain(items) else com.pocketledger.core.LlmPrompts.categorize(items)
+                        val t0 = System.currentTimeMillis()
+                        val answer = Qwen.generate(this@SettingsActivity, prompt)
+                        val secs = (System.currentTimeMillis() - t0) / 1000.0
+                        val read = com.pocketledger.core.LlmPrompts.parseCategories(answer, items)
+                        out.append(if (plain) "Asked as plain text" else "Asked in chat format").append(" · ${"%.1f".format(secs)} s · read ${read.size} of ${items.size}\n")
+                        items.forEach { out.append("  ${it.description} → ${read[it.id]?.label ?: "(not read)"}\n") }
+                        out.append("Model's answer:\n").append(answer.trim().take(800)).append("\n\n")
+                    }
+                    out.toString()
+                }
+            }
+            busy.dismiss()
+            val text = res.getOrElse { "Smart sorting couldn't run: ${it.message}" }
+            AlertDialog.Builder(this@SettingsActivity).setTitle("Smart sorting test")
+                .setView(ScrollView(this@SettingsActivity).apply { addView(label(text, 12.5f).apply { setPadding(dp(20), dp(8), dp(20), dp(8)); setTextIsSelectable(true) }) })
+                .setPositiveButton("OK", null).setNeutralButton("Copy") { _, _ -> copy(text) }.show()
         }
     }
 

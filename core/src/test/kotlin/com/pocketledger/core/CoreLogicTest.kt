@@ -130,7 +130,7 @@ class ReleaseOneTest {
         assertEquals(TxnType.SPEND, TxnType.of(shop.category, Direction.DEBIT))
         val person = c.categorize(t("/UPI/Demo Bank Ltd 009 UPI/P2A/612345997203/RAVI KUMAR"))
         assertEquals(Category.TRANSFERS, person.category)
-        assertEquals(Category.REFUND, c.categorize(t("UPI/CRADJ/406219838691/18.03.2027", Direction.CREDIT)).category)
+        assertEquals(Category.REFUND, c.categorize(t("UPI/CRADJ/512345678901/18.03.2027", Direction.CREDIT)).category)
     }
 
     @Test fun releaseOnePointOneRuleGaps() {

@@ -11,6 +11,7 @@ import com.pocketledger.core.CategorySource
 import com.pocketledger.core.Layout
 import com.pocketledger.core.LlmPrompts
 import com.pocketledger.core.ParseResult
+import com.pocketledger.core.Reversals
 import com.pocketledger.core.StatementParser
 import com.pocketledger.core.Transaction
 import com.pocketledger.core.needsCategory
@@ -38,6 +39,11 @@ class StatementImporter(private val context: Context) {
     data class Change(val id: Long, val before: Category, val beforeSource: CategorySource, val after: Category)
 
     private val db get() = context.app.db
+
+    companion object {
+        /** Whether the plain-text question worked better last time, so the next batch tries it first. */
+        @Volatile private var plainFirst = false
+    }
     private val prefs get() = context.app.prefs
 
     /** A statement read from its PDF but not saved yet, so the person can pick the account first. */
@@ -83,9 +89,15 @@ class StatementImporter(private val context: Context) {
             val c = categorizer.byRules(t) ?: categorizer.fallback(t)
             t to (c.category to c.source)
         }
+        // A payment that failed and came back is neither spend nor a refund.
+        val mutable = labelled.toMutableList()
+        for ((d, c) in Reversals.find(txns)) {
+            mutable[d] = mutable[d].first to (Category.REVERSED to CategorySource.RULE)
+            mutable[c] = mutable[c].first to (Category.REVERSED to CategorySource.RULE)
+        }
         db.enrichAccount(accountId, p.guess.bank, p.guess.last4)
         val statementId = db.addStatement(p.fileName, p.result.fromDate, p.result.toDate, accountId)
-        val ids = db.insertTxns(statementId, labelled)
+        val ids = db.insertTxns(statementId, mutable)
         db.setStatementCount(statementId, ids.size)
 
         // Smart sorting runs afterwards in the background (SmartSortingService), so saving takes seconds.
@@ -114,10 +126,7 @@ class StatementImporter(private val context: Context) {
                 val typical = g.map { it.txn.amountMinor }.sorted()[g.size / 2]
                 LlmPrompts.Item(i + 1, LlmPrompts.shortLabel(r.txn.description) + (if (g.size > 1) " (${g.size} payments)" else ""), r.txn.direction, typical)
             }
-            val answer = runCatching { Qwen.generate(context, LlmPrompts.categorize(items)) }.getOrElse {
-                throw IllegalStateException("Qwen couldn't run: ${it.message}", it)
-            }
-            val picks = LlmPrompts.parseCategories(answer, items)
+            val picks = ask(items, "Payees ${payeesDone + 1} to ${payeesDone + batch.size}")
             for ((id, cat) in picks) {
                 if (cat == Category.OTHER) continue
                 for (row in batch[id - 1]) {
@@ -132,6 +141,24 @@ class StatementImporter(private val context: Context) {
             onDone(done)
         }
         return labelled
+    }
+
+    /** Asks about one batch. If the reply can't be read, asks once more as plain text (some model files add their own chat format). */
+    private suspend fun ask(items: List<LlmPrompts.Item>, title: String): Map<Int, Category> {
+        suspend fun once(plain: Boolean): Map<Int, Category> {
+            val prompt = if (plain) LlmPrompts.categorizePlain(items) else LlmPrompts.categorize(items)
+            val t0 = System.currentTimeMillis()
+            val answer = runCatching { Qwen.generate(context, prompt) }.getOrElse {
+                throw IllegalStateException("Qwen couldn't run: ${it.message}", it)
+            }
+            SmartSortLog.add(title + if (plain) " (plain)" else "", prompt, answer, System.currentTimeMillis() - t0)
+            return LlmPrompts.parseCategories(answer, items)
+        }
+        val first = once(plainFirst)
+        if (first.isNotEmpty()) return first
+        val second = once(!plainFirst)
+        if (second.isNotEmpty()) plainFirst = !plainFirst
+        return second
     }
 
     private suspend fun parseWithQwen(words: List<com.pocketledger.core.Word>, progress: (String) -> Unit): List<Transaction> {

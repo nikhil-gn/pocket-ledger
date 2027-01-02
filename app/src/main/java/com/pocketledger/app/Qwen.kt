@@ -4,6 +4,7 @@ import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
 import com.google.mediapipe.tasks.genai.llminference.LlmInference
+import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
@@ -137,9 +138,18 @@ object Qwen {
     private val thread = Dispatchers.IO.limitedParallelism(1)
     private var engine: LlmInference? = null
 
+    /**
+     * One answer, with sampling turned down (temperature 0, top-1) so the model answers the same way every time.
+     * Falls back to the engine's default call if a session can't be made on this phone.
+     */
     suspend fun generate(context: Context, prompt: String): String = withContext(thread) {
         val e = engine ?: load(context).also { engine = it }
-        e.generateResponse(prompt)
+        val viaSession = runCatching {
+            val opts = LlmInferenceSession.LlmInferenceSessionOptions.builder()
+                .setTopK(1).setTopP(1f).setTemperature(0f).setRandomSeed(7).build()
+            LlmInferenceSession.createFromOptions(e, opts).use { s -> s.addQueryChunk(prompt); s.generateResponse() }
+        }
+        viaSession.getOrElse { e.generateResponse(prompt) }
     }
 
     private fun load(context: Context): LlmInference {
@@ -156,4 +166,23 @@ object Qwen {
         runCatching { engine?.close() }
         engine = null
     }
+}
+
+/** The last smart sorting run's questions and answers, kept on the phone so a wrong result can be checked. */
+object SmartSortLog {
+    private const val MAX = 60_000
+    private val buf = StringBuilder()
+
+    @Synchronized fun start() { buf.setLength(0) }
+
+    @Synchronized fun add(title: String, prompt: String, answer: String, ms: Long) {
+        if (buf.length > MAX) return
+        buf.append("=== ").append(title).append(" · ").append(ms / 1000.0).append(" s\n")
+        buf.append("--- asked\n").append(prompt.substringAfter("Payments:\n").take(2000)).append("\n")
+        buf.append("--- answered\n").append(answer.take(2000)).append("\n\n")
+    }
+
+    @Synchronized fun save(context: Context) = runCatching { File(context.filesDir, "smart-sort-log.txt").writeText(buf.toString()) }
+
+    fun read(context: Context): String = runCatching { File(context.filesDir, "smart-sort-log.txt").readText() }.getOrDefault("")
 }

@@ -174,14 +174,14 @@ class MainActivity : BaseActivity() {
             addView(vbox().apply {
                 addView(label(if (unsorted == 1) "1 payment in ${period.label} needs a category" else "$unsorted payments in ${period.label} need a category", 15f, bold = true))
                 val sorting = SmartSorting.busy && SmartSorting.phase == SmartSorting.Phase.SORTING
-                addView(label(if (sorting) "Smart sorting is on it: ${SmartSorting.sortDone} of ${SmartSorting.sortTotal} payments so far." else "Tap to sort them. Your answers are remembered.", 13f, Palette.muted))
+                addView(label(if (sorting) "Smart sorting is on it: ${SmartSorting.sortDone} of ${SmartSorting.sortTotal} payments so far." else "Tap to sort them by payee, biggest first. Your answers are remembered.", 13f, Palette.muted))
                 if (sorting) addView(label("Sort later", 14f, Palette.periwinkleDeep, bold = true).apply {
                     setPadding(0, dp(8), dp(16), dp(2))
                     setOnClickListener { SmartSortingService.stop(this@MainActivity); text = "Stopping after this batch…" }
                 })
             }, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(label("›", 22f, Palette.inkAmber, bold = true))
-            setOnClickListener { openActivity(period, unsortedOnly = true) }
+            setOnClickListener { startActivity(Intent(this@MainActivity, ReviewActivity::class.java)) }
         }, lp().apply { topMargin = dp(10) })
 
         val cats = v.byCategory(TxnType.SPEND)

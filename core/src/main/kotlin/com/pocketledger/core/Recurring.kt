@@ -24,7 +24,7 @@ object RecurringDetector {
      * mostly within 20% of the usual amount, with few gaps, and still going (seen in the last 45 days of data).
      */
     fun find(entries: List<LedgerEntry>, minMonths: Int = 3): List<RecurringPayment> {
-        val debits = entries.filter { it.txn.direction == Direction.DEBIT && it.category != Category.CASH && it.category != Category.FEES }
+        val debits = entries.filter { it.txn.direction == Direction.DEBIT && it.category != Category.CASH && it.category != Category.FEES && it.category != Category.REVERSED }
         if (debits.isEmpty()) return emptyList()
         val latest = entries.maxOf { it.txn.date }
         val out = ArrayList<RecurringPayment>()

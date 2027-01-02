@@ -102,6 +102,7 @@ class SmartSortingService : Service() {
         val db = app.db
         val seen = HashSet<Long>()
         val changes = ArrayList<StatementImporter.Change>()
+        SmartSortLog.start()
         SmartSorting.sortDone = 0
         SmartSorting.sortTotal = 0
         // A statement added while sorting runs gets picked up in the next round.
@@ -128,6 +129,7 @@ class SmartSortingService : Service() {
         }
         // Keep what was sorted so far; it can still be undone.
         SmartSorting.saveUndo(this, changes)
+        SmartSortLog.save(this)
         finish(SmartSorting.Phase.READY, null, sorted = if (seen.isEmpty()) 0 else changes.size, considered = seen.size)
     }
 

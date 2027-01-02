@@ -1,0 +1,498 @@
+{
+ "count": 70,
+ "opening": 250000000,
+ "debit": 37734498,
+ "credit": 35815100,
+ "rows": [
+  {
+   "date": "2026-03-02",
+   "desc": "UPI/P2M/792991569603/SUNRISE RICE TRADERS/UPI/Test Co-op Bank",
+   "amount": 230300,
+   "dir": "DEBIT",
+   "balance": 249769700
+  },
+  {
+   "date": "2026-03-02",
+   "desc": "UPI/P2M/637681901787/ANAND TIFFIN ROOM/UPI/Demo Bank Ltd",
+   "amount": 92800,
+   "dir": "DEBIT",
+   "balance": 249676900
+  },
+  {
+   "date": "2026-03-03",
+   "desc": "ACH-DR-SAMPLE CLEARING CORP-HC9BA251FAHG-DEMO0001",
+   "amount": 1000000,
+   "dir": "DEBIT",
+   "balance": 248676900
+  },
+  {
+   "date": "2026-03-03",
+   "desc": "UPI/P2M/863334044138/Metro Bazaar 3/UPI/Demo Bank Ltd",
+   "amount": 152900,
+   "dir": "DEBIT",
+   "balance": 248524000
+  },
+  {
+   "date": "2026-03-03",
+   "desc": "UPI/P2M/262487098274/ANAND TIFFIN ROOM/UPI/Sample Payments Bank",
+   "amount": 99900,
+   "dir": "DEBIT",
+   "balance": 248424100
+  },
+  {
+   "date": "2026-03-03",
+   "desc": "UPI/P2M/308487425607/Frosty Ice Creams/UPI/Sample Payments Bank",
+   "amount": 295200,
+   "dir": "DEBIT",
+   "balance": 248128900
+  },
+  {
+   "date": "2026-03-03",
+   "desc": "UPI/P2M/284159893018/GREEN VALLEY VEGETABLES/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 223000,
+   "dir": "DEBIT",
+   "balance": 247905900
+  },
+  {
+   "date": "2026-03-03",
+   "desc": "UPI/P2M/223548753987/Lakeview Pharma/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 130000,
+   "dir": "DEBIT",
+   "balance": 247775900
+  },
+  {
+   "date": "2026-03-04",
+   "desc": "UPI/P2M/177902295802/Metro Bazaar 3/UPI/Sample Payments Bank",
+   "amount": 199300,
+   "dir": "DEBIT",
+   "balance": 247576600
+  },
+  {
+   "date": "2026-03-04",
+   "desc": "UPI/P2M/480660166848/JUICE CORNER/UPI/Test Co-op Bank",
+   "amount": 263100,
+   "dir": "DEBIT",
+   "balance": 247313500
+  },
+  {
+   "date": "2026-03-05",
+   "desc": "UPI/P2M/456450726696/GREEN VALLEY VEGETABLES/UPI/Sample Payments Bank",
+   "amount": 201200,
+   "dir": "DEBIT",
+   "balance": 247112300
+  },
+  {
+   "date": "2026-03-06",
+   "desc": "UPI/P2M/209330102714/SRI DURGA PROVISION STORES/UPI/Demo Bank Ltd",
+   "amount": 202500,
+   "dir": "DEBIT",
+   "balance": 246909800
+  },
+  {
+   "date": "2026-03-06",
+   "desc": "UPI/P2M/858579304091/Frosty Ice Creams/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 61800,
+   "dir": "DEBIT",
+   "balance": 246848000
+  },
+  {
+   "date": "2026-03-06",
+   "desc": "UPI/P2M/318680876841/SUNRISE RICE TRADERS/UPI/Demo Bank Ltd",
+   "amount": 222200,
+   "dir": "DEBIT",
+   "balance": 246625800
+  },
+  {
+   "date": "2026-03-06",
+   "desc": "UPI/P2M/560332408228/ANAND TIFFIN ROOM/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 275900,
+   "dir": "DEBIT",
+   "balance": 246349900
+  },
+  {
+   "date": "2026-03-06",
+   "desc": "UPI/P2M/556275475019/ANAND TIFFIN ROOM/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 245600,
+   "dir": "DEBIT",
+   "balance": 246104300
+  },
+  {
+   "date": "2026-03-06",
+   "desc": "UPI/P2M/937397232464/ANAND TIFFIN ROOM/UPI/Demo Bank Ltd",
+   "amount": 74200,
+   "dir": "DEBIT",
+   "balance": 246030100
+  },
+  {
+   "date": "2026-03-06",
+   "desc": "UPI/P2M/175110065823/SUNRISE RICE TRADERS/UPI/Test Co-op Bank",
+   "amount": 222800,
+   "dir": "DEBIT",
+   "balance": 245807300
+  },
+  {
+   "date": "2026-03-06",
+   "desc": "NEFT/MB/DEMOMB72005590655/A SAMPLE PERSON/DEMO BANK/",
+   "amount": 2993000,
+   "dir": "DEBIT",
+   "balance": 242814300
+  },
+  {
+   "date": "2026-03-06",
+   "desc": "UPI/P2M/428948042128/K MOHAN/UPI/Sample Payments Bank",
+   "amount": 294500,
+   "dir": "DEBIT",
+   "balance": 242519800
+  },
+  {
+   "date": "2026-03-06",
+   "desc": "UPI/P2M/446164359085/Frosty Ice Creams/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 173900,
+   "dir": "DEBIT",
+   "balance": 242345900
+  },
+  {
+   "date": "2026-03-07",
+   "desc": "UPI/P2M/721235621469/Metro Bazaar 3/UPI/Test Co-op Bank",
+   "amount": 253300,
+   "dir": "DEBIT",
+   "balance": 242092600
+  },
+  {
+   "date": "2026-03-08",
+   "desc": "UPI/P2M/272169970885/SUNRISE RICE TRADERS/UPI/Sample Payments Bank",
+   "amount": 230400,
+   "dir": "DEBIT",
+   "balance": 241862200
+  },
+  {
+   "date": "2026-03-09",
+   "desc": "UPI/P2M/263100868125/SRI DURGA PROVISION STORES/UPI/Demo Bank Ltd",
+   "amount": 178600,
+   "dir": "DEBIT",
+   "balance": 241683600
+  },
+  {
+   "date": "2026-03-09",
+   "desc": "UPI/P2M/348044864734/K MOHAN/UPI/Demo Bank Ltd",
+   "amount": 185300,
+   "dir": "DEBIT",
+   "balance": 241498300
+  },
+  {
+   "date": "2026-03-09",
+   "desc": "UPI/P2M/295267292904/GREEN VALLEY VEGETABLES/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 182300,
+   "dir": "DEBIT",
+   "balance": 241316000
+  },
+  {
+   "date": "2026-03-09",
+   "desc": "UPI/P2M/977356246312/Frosty Ice Creams/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 9400,
+   "dir": "DEBIT",
+   "balance": 241306600
+  },
+  {
+   "date": "2026-03-10",
+   "desc": "UPI/P2M/585374860953/Frosty Ice Creams/UPI/Test Co-op Bank",
+   "amount": 96500,
+   "dir": "DEBIT",
+   "balance": 241210100
+  },
+  {
+   "date": "2026-03-10",
+   "desc": "UPI/P2M/814938576486/Sample Stays Payments India/collec/Demo Bank",
+   "amount": 3692729,
+   "dir": "DEBIT",
+   "balance": 237517371
+  },
+  {
+   "date": "2026-03-10",
+   "desc": "UPI/P2M/996699663918/SUNRISE RICE TRADERS/UPI/Demo Bank Ltd",
+   "amount": 95800,
+   "dir": "DEBIT",
+   "balance": 237421571
+  },
+  {
+   "date": "2026-03-10",
+   "desc": "UPI/P2M/477361613436/JUICE CORNER/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 18100,
+   "dir": "DEBIT",
+   "balance": 237403471
+  },
+  {
+   "date": "2026-03-10",
+   "desc": "UPI/P2M/658711048296/Sample Stays Payments India/collec/Demo Bank",
+   "amount": 1836135,
+   "dir": "DEBIT",
+   "balance": 235567336
+  },
+  {
+   "date": "2026-03-10",
+   "desc": "UPI/P2M/955662587651/SRI DURGA PROVISION STORES/UPI/Test Co-op Bank",
+   "amount": 125600,
+   "dir": "DEBIT",
+   "balance": 235441736
+  },
+  {
+   "date": "2026-03-10",
+   "desc": "UPI/P2M/526381696895/SRI DURGA PROVISION STORES/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 89300,
+   "dir": "DEBIT",
+   "balance": 235352436
+  },
+  {
+   "date": "2026-03-10",
+   "desc": "UPI/P2M/812243404862/Metro Bazaar 3/UPI/Sample Payments Bank",
+   "amount": 241900,
+   "dir": "DEBIT",
+   "balance": 235110536
+  },
+  {
+   "date": "2026-03-11",
+   "desc": "UPI/P2M/956253748013/ANAND TIFFIN ROOM/UPI/Test Co-op Bank",
+   "amount": 126700,
+   "dir": "DEBIT",
+   "balance": 234983836
+  },
+  {
+   "date": "2026-03-12",
+   "desc": "UPI/P2M/712905364724/K MOHAN/UPI/Test Co-op Bank",
+   "amount": 141000,
+   "dir": "DEBIT",
+   "balance": 234842836
+  },
+  {
+   "date": "2026-03-12",
+   "desc": "UPI/P2M/682195529957/Metro Bazaar 3/UPI/Demo Bank Ltd",
+   "amount": 141100,
+   "dir": "DEBIT",
+   "balance": 234701736
+  },
+  {
+   "date": "2026-03-13",
+   "desc": "UPI/P2M/732982125482/ANAND TIFFIN ROOM/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 188600,
+   "dir": "DEBIT",
+   "balance": 234513136
+  },
+  {
+   "date": "2026-03-14",
+   "desc": "UPI/P2M/760627026032/GREEN VALLEY VEGETABLES/UPI/Demo Bank Ltd",
+   "amount": 56600,
+   "dir": "DEBIT",
+   "balance": 234456536
+  },
+  {
+   "date": "2026-03-15",
+   "desc": "UPI/P2M/835727638610/Lakeview Pharma/UPI/Test Co-op Bank",
+   "amount": 209400,
+   "dir": "DEBIT",
+   "balance": 234247136
+  },
+  {
+   "date": "2026-03-16",
+   "desc": "UPI/P2M/365312975240/SRI DURGA PROVISION STORES/UPI/Sample Payments Bank",
+   "amount": 159400,
+   "dir": "DEBIT",
+   "balance": 234087736
+  },
+  {
+   "date": "2026-03-16",
+   "desc": "UPI/P2M/278331503787/SUNRISE RICE TRADERS/UPI/Demo Bank Ltd",
+   "amount": 32200,
+   "dir": "DEBIT",
+   "balance": 234055536
+  },
+  {
+   "date": "2026-03-16",
+   "desc": "UPI/P2M/728565237124/Frosty Ice Creams/UPI/Sample Payments Bank",
+   "amount": 30000,
+   "dir": "DEBIT",
+   "balance": 234025536
+  },
+  {
+   "date": "2026-03-16",
+   "desc": "TD TO For 422631380902843",
+   "amount": 23585400,
+   "dir": "CREDIT",
+   "balance": 257610936
+  },
+  {
+   "date": "2026-03-16",
+   "desc": "UPI/P2M/182503985635/GREEN VALLEY VEGETABLES/UPI/Test Co-op Bank",
+   "amount": 299800,
+   "dir": "DEBIT",
+   "balance": 257311136
+  },
+  {
+   "date": "2026-03-16",
+   "desc": "UPI/P2M/247830931967/JUICE CORNER/UPI/Sample Payments Bank",
+   "amount": 190700,
+   "dir": "DEBIT",
+   "balance": 257120436
+  },
+  {
+   "date": "2026-03-17",
+   "desc": "UPI/P2M/612954640759/SUNRISE RICE TRADERS/UPI/Sample Payments Bank",
+   "amount": 266600,
+   "dir": "DEBIT",
+   "balance": 256853836
+  },
+  {
+   "date": "2026-03-18",
+   "desc": "UPI/P2M/870733508403/GREEN VALLEY VEGETABLES/UPI/Demo Bank Ltd",
+   "amount": 76200,
+   "dir": "DEBIT",
+   "balance": 256777636
+  },
+  {
+   "date": "2026-03-18",
+   "desc": "UPI/P2M/725618578541/Lakeview Pharma/UPI/Sample Payments Bank",
+   "amount": 37200,
+   "dir": "DEBIT",
+   "balance": 256740436
+  },
+  {
+   "date": "2026-03-19",
+   "desc": "UPI/P2M/900748798220/Pixel Mobiles/UPI/Test Co-op Bank",
+   "amount": 293300,
+   "dir": "DEBIT",
+   "balance": 256447136
+  },
+  {
+   "date": "2026-03-19",
+   "desc": "UPI/P2M/975461259326/Pixel Mobiles/UPI/Demo Bank Ltd",
+   "amount": 34700,
+   "dir": "DEBIT",
+   "balance": 256412436
+  },
+  {
+   "date": "2026-03-20",
+   "desc": "UPI/P2M/263038922756/ANAND TIFFIN ROOM/UPI/Sample Payments Bank",
+   "amount": 158700,
+   "dir": "DEBIT",
+   "balance": 256253736
+  },
+  {
+   "date": "2026-03-20",
+   "desc": "UPI/P2M/427244047797/Lakeview Pharma/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 164300,
+   "dir": "DEBIT",
+   "balance": 256089436
+  },
+  {
+   "date": "2026-03-21",
+   "desc": "UPI/P2M/972694447954/Metro Bazaar 3/UPI/Sample Payments Bank",
+   "amount": 75300,
+   "dir": "DEBIT",
+   "balance": 256014136
+  },
+  {
+   "date": "2026-03-21",
+   "desc": "UPI/P2M/442370425846/JUICE CORNER/UPI/Demo Bank Ltd",
+   "amount": 27600,
+   "dir": "DEBIT",
+   "balance": 255986536
+  },
+  {
+   "date": "2026-03-22",
+   "desc": "UPI/P2M/368701198071/SUNRISE RICE TRADERS/UPI/Test Co-op Bank",
+   "amount": 75400,
+   "dir": "DEBIT",
+   "balance": 255911136
+  },
+  {
+   "date": "2026-03-22",
+   "desc": "NEFT/MB/DEMOMB50576631101/A SAMPLE PERSON/DEMO BANK/",
+   "amount": 12364100,
+   "dir": "DEBIT",
+   "balance": 243547036
+  },
+  {
+   "date": "2026-03-22",
+   "desc": "UPI/P2M/601468507027/ANAND TIFFIN ROOM/UPI/Demo Bank Ltd",
+   "amount": 203800,
+   "dir": "DEBIT",
+   "balance": 243343236
+  },
+  {
+   "date": "2026-03-22",
+   "desc": "UPI/P2M/416596162530/ANAND TIFFIN ROOM/UPI/Sample Payments Bank",
+   "amount": 15500,
+   "dir": "DEBIT",
+   "balance": 243327736
+  },
+  {
+   "date": "2026-03-22",
+   "desc": "UPI/P2M/446077631659/Sample Stays Payments India/collec/Demo Bank",
+   "amount": 1308657,
+   "dir": "DEBIT",
+   "balance": 242019079
+  },
+  {
+   "date": "2026-03-22",
+   "desc": "UPI/P2M/151409644312/Pixel Mobiles/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 122300,
+   "dir": "DEBIT",
+   "balance": 241896779
+  },
+  {
+   "date": "2026-03-23",
+   "desc": "UPI/P2M/175066048036/Sample Stays Payments India/collec/Demo Bank",
+   "amount": 3587377,
+   "dir": "DEBIT",
+   "balance": 238309402
+  },
+  {
+   "date": "2026-03-23",
+   "desc": "UPI/P2M/946228929429/GREEN VALLEY VEGETABLES/UPI/Sample Payments Bank",
+   "amount": 66500,
+   "dir": "DEBIT",
+   "balance": 238242902
+  },
+  {
+   "date": "2026-03-23",
+   "desc": "UPI/P2M/509939456812/Pixel Mobiles/UPI/Demo Bank Ltd",
+   "amount": 220800,
+   "dir": "DEBIT",
+   "balance": 238022102
+  },
+  {
+   "date": "2026-03-24",
+   "desc": "UPI/P2M/282894848553/Lakeview Pharma/UPI/Sample Payments Bank of the Southern Region",
+   "amount": 59200,
+   "dir": "DEBIT",
+   "balance": 237962902
+  },
+  {
+   "date": "2026-03-24",
+   "desc": "UPI/P2M/632861675980/Lakeview Pharma/UPI/Demo Bank Ltd",
+   "amount": 80100,
+   "dir": "DEBIT",
+   "balance": 237882802
+  },
+  {
+   "date": "2026-03-24",
+   "desc": "UPI/P2M/856322353094/GREEN VALLEY VEGETABLES/UPI/Test Co-op Bank",
+   "amount": 31900,
+   "dir": "DEBIT",
+   "balance": 237850902
+  },
+  {
+   "date": "2026-03-24",
+   "desc": "ACH-DR-SAMPLE CLEARING CORP-D341489KH0G7-DEMO0001",
+   "amount": 2000000,
+   "dir": "DEBIT",
+   "balance": 235850902
+  },
+  {
+   "date": "2026-03-24",
+   "desc": "TD TO For 199914321168324",
+   "amount": 12229700,
+   "dir": "CREDIT",
+   "balance": 248080602
+  }
+ ]
+}
